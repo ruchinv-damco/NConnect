@@ -1,0 +1,58 @@
+@inherits LayoutComponentBase
+@inject NConnect.Client.Services.AuthService Auth
+@inject NavigationManager Nav
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">
+            NConnect <span class="fw-normal text-info fs-6 d-none d-sm-inline">| Networked and Connected</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item"><a class="nav-link" href="/">Home / Feed</a></li>
+                <li class="nav-item"><a class="nav-link" href="/?type=job">Job Openings</a></li>
+                <li class="nav-item"><a class="nav-link" href="/?type=seeker">Looking for a Job</a></li>
+                @if (Auth.CurrentUser is not null)
+                {
+                    <li class="nav-item"><a class="nav-link" href="/profile">My Profile</a></li>
+                }
+            </ul>
+            <div class="d-flex align-items-center gap-2">
+                @if (Auth.CurrentUser is not null)
+                {
+                    <span class="text-light small me-2">Hi, @Auth.CurrentUser.FullName</span>
+                    <button class="btn btn-outline-light btn-sm" @onclick="Logout">Logout</button>
+                }
+                else
+                {
+                    <a class="btn btn-primary btn-sm" href="/login">Login / Join</a>
+                }
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4">
+    @Body
+</main>
+
+<footer class="text-center text-muted small py-4 border-top mt-5">
+    NConnect — People. Opportunities. Connections.
+</footer>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Auth.OnChange += StateHasChanged;
+        await Auth.InitializeAsync();
+    }
+
+    private async Task Logout()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+}

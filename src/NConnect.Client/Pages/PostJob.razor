@@ -1,0 +1,56 @@
+@page "/post-job"
+@using System.Net.Http.Json
+@using NConnect.Shared.DTOs
+@using NConnect.Shared.Enums
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageTitle>Post a Job Opening — NConnect</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 p-4">
+            <h3 class="mb-3">Post a Job Opening</h3>
+            <EditForm Model="model" OnValidSubmit="Submit">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="row g-3">
+                    <div class="col-md-6"><label class="form-label">Job Title</label><InputText class="form-control" @bind-Value="model.JobTitle" /></div>
+                    <div class="col-md-6"><label class="form-label">Company Name</label><InputText class="form-control" @bind-Value="model.CompanyName" /></div>
+                    <div class="col-md-4"><label class="form-label">Location</label><InputText class="form-control" @bind-Value="model.Location" /></div>
+                    <div class="col-md-4">
+                        <label class="form-label">Work Arrangement</label>
+                        <InputSelect class="form-select" @bind-Value="model.WorkArrangement">
+                            @foreach (var v in Enum.GetValues<WorkArrangement>()) { <option value="@v">@v</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Employment Type</label>
+                        <InputSelect class="form-select" @bind-Value="model.EmploymentType">
+                            @foreach (var v in Enum.GetValues<EmploymentType>()) { <option value="@v">@v</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-6"><label class="form-label">Experience Required</label><InputText class="form-control" @bind-Value="model.ExperienceRequired" placeholder="e.g. 3-5 years" /></div>
+                    <div class="col-md-6"><label class="form-label">Salary Range (optional)</label><InputText class="form-control" @bind-Value="model.SalaryRange" /></div>
+                    <div class="col-12"><label class="form-label">Required Skills (comma-separated)</label><InputText class="form-control" @bind-Value="model.RequiredSkills" /></div>
+                    <div class="col-12"><label class="form-label">Job Description</label><InputTextArea class="form-control" rows="4" @bind-Value="model.Description" /></div>
+                    <div class="col-12"><label class="form-label">Application Instructions</label><InputTextArea class="form-control" rows="2" @bind-Value="model.ApplicationInstructions" /></div>
+                </div>
+                <div class="mt-4 d-flex gap-2">
+                    <button class="btn btn-primary" type="submit">Publish Job Opening</button>
+                    <a href="/" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private CreateJobOpeningRequest model = new() { WorkArrangement = WorkArrangement.Hybrid, EmploymentType = EmploymentType.FullTime };
+
+    private async Task Submit()
+    {
+        var res = await Http.PostAsJsonAsync("api/jobs", model);
+        if (res.IsSuccessStatusCode) Nav.NavigateTo("/");
+    }
+}

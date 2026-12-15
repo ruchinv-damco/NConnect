@@ -1,0 +1,58 @@
+@page "/my-posts"
+@using System.Net.Http.Json
+@using NConnect.Shared.DTOs
+@using NConnect.Shared.Enums
+@inject HttpClient Http
+@inject NConnect.Client.Services.AuthService Auth
+
+<PageTitle>My Posts — NConnect</PageTitle>
+
+<h3 class="mb-3">My Posts</h3>
+
+@if (Auth.CurrentUser is null)
+{
+    <div class="alert alert-warning">Please <a href="/login">login</a> to manage your posts.</div>
+}
+else if (myItems.Count == 0)
+{
+    <div class="alert alert-info">You haven't published any posts yet.</div>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var item in myItems)
+        {
+            var isJob = item.PostType == PostType.JobOpening;
+            <div class="card shadow-sm border-0 border-start border-4 @(isJob ? "border-primary" : "border-success")">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge @(isJob ? "bg-primary" : "bg-success") me-2">@(isJob ? "JOB OPENING" : "LOOKING FOR A JOB")</span>
+                        <span class="badge bg-light text-dark border">@item.StatusLabel</span>
+                        <h5 class="mt-2 mb-1">@item.Title</h5>
+                        <small class="text-muted">@item.Location | @item.WorkArrangement | @item.CreatedDate.ToLocalTime().ToString("dd MMM yyyy")</small>
+                    </div>
+                    <button class="btn btn-outline-danger btn-sm" @onclick="() => DeletePost(item)">Delete</button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<FeedItemDto> myItems = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.CurrentUser is null) return;
+        var all = await Http.GetFromJsonAsync<List<FeedItemDto>>("api/feed") ?? [];
+        myItems = all.Where(x => x.UserId == Auth.CurrentUser.UserId).ToList();
+    }
+
+    private async Task DeletePost(FeedItemDto item)
+    {
+        var route = item.PostType == PostType.JobOpening ? $"api/jobs/{item.Id}" : $"api/seekers/{item.Id}";
+        var res = await Http.DeleteAsync(route);
+        if (res.IsSuccessStatusCode)
+            myItems.Remove(item);
+    }
+}

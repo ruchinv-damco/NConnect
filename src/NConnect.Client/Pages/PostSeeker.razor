@@ -1,0 +1,55 @@
+@page "/post-seeker"
+@using System.Net.Http.Json
+@using NConnect.Shared.DTOs
+@using NConnect.Shared.Enums
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageTitle>Looking for a Job — NConnect</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 p-4">
+            <h3 class="mb-3">Post That You Are Looking for a Job</h3>
+            <EditForm Model="model" OnValidSubmit="Submit">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="row g-3">
+                    <div class="col-md-8"><label class="form-label">Professional Headline</label><InputText class="form-control" @bind-Value="model.ProfessionalHeadline" /></div>
+                    <div class="col-md-4"><label class="form-label">Experience (Years)</label><InputNumber class="form-control" @bind-Value="model.ExperienceYears" /></div>
+                    <div class="col-md-4"><label class="form-label">Current Location</label><InputText class="form-control" @bind-Value="model.Location" /></div>
+                    <div class="col-md-4">
+                        <label class="form-label">Preferred Work Mode</label>
+                        <InputSelect class="form-select" @bind-Value="model.PreferredWorkArrangement">
+                            @foreach (var v in Enum.GetValues<WorkArrangement>()) { <option value="@v">@v</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Availability</label>
+                        <InputSelect class="form-select" @bind-Value="model.AvailabilityStatus">
+                            @foreach (var v in Enum.GetValues<AvailabilityStatus>()) { <option value="@v">@v</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-12"><label class="form-label">Technical Skills (comma-separated)</label><InputText class="form-control" @bind-Value="model.Skills" /></div>
+                    <div class="col-12"><label class="form-label">Resume Link (optional)</label><InputText class="form-control" @bind-Value="model.ResumeUrl" placeholder="https://..." /></div>
+                    <div class="col-12"><label class="form-label">Introduction (optional)</label><InputTextArea class="form-control" rows="3" @bind-Value="model.Introduction" /></div>
+                    <div class="col-12"><label class="form-label">Contact Preferences (optional)</label><InputText class="form-control" @bind-Value="model.ContactPreferences" /></div>
+                </div>
+                <div class="mt-4 d-flex gap-2">
+                    <button class="btn btn-success" type="submit">Publish Profile Post</button>
+                    <a href="/" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private CreateJobSeekerPostRequest model = new() { PreferredWorkArrangement = WorkArrangement.Hybrid };
+
+    private async Task Submit()
+    {
+        var res = await Http.PostAsJsonAsync("api/seekers", model);
+        if (res.IsSuccessStatusCode) Nav.NavigateTo("/");
+    }
+}

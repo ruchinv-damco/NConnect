@@ -1,0 +1,155 @@
+@page "/"
+@using System.Net.Http.Json
+@using NConnect.Shared.DTOs
+@using NConnect.Shared.Enums
+@inject HttpClient Http
+@inject NConnect.Client.Services.AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>NConnect — Feed</PageTitle>
+
+@if (Auth.CurrentUser is null)
+{
+    <div class="card shadow-sm border-0 p-4 text-center my-4">
+        <h2 class="fw-bold">Welcome to NConnect</h2>
+        <p class="text-muted">Networked and Connected — People. Opportunities. Connections.</p>
+        <p>Sign in with your community account to view job openings and member profiles.</p>
+        <div>
+            <a href="/login" class="btn btn-primary px-4">Login or Register</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <a href="/post-job" class="btn btn-primary w-100 py-3 fw-semibold shadow-sm">
+                + Post a Job Opening
+                <div class="small fw-normal opacity-75">Hiring or know of a role?</div>
+            </a>
+        </div>
+        <div class="col-md-6">
+            <a href="/post-seeker" class="btn btn-success w-100 py-3 fw-semibold shadow-sm">
+                + Post That You Are Looking for a Job
+                <div class="small fw-normal opacity-75">Open to new opportunities?</div>
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <input class="form-control" placeholder="Search title, skill, company..." @bind="searchQuery" @bind:event="oninput" />
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select" @bind="typeFilter">
+                        <option value="all">All Posts</option>
+                        <option value="job">Job Openings</option>
+                        <option value="seeker">Looking for a Job</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select" @bind="workFilter">
+                        <option value="">Any Work Mode</option>
+                        <option value="Remote">Remote</option>
+                        <option value="Hybrid">Hybrid</option>
+                        <option value="Office">Office</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input class="form-control" placeholder="Location" @bind="locationFilter" />
+                </div>
+                <div class="col-md-1 d-grid">
+                    <button class="btn btn-dark" @onclick="LoadFeed">Go</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <div class="text-muted mt-2">Loading feed...</div>
+        </div>
+    }
+    else if (items.Count == 0)
+    {
+        <div class="alert alert-info">No posts match your current filters.</div>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-3">
+            @foreach (var item in items)
+            {
+                var isJob = item.PostType == PostType.JobOpening;
+                <div class="card shadow-sm border-0 border-start border-4 @(isJob ? "border-primary" : "border-success")">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <span class="badge @(isJob ? "bg-primary" : "bg-success") me-2">
+                                    @(isJob ? "JOB OPENING" : "LOOKING FOR A JOB")
+                                </span>
+                                <span class="badge bg-light text-dark border">@item.StatusLabel</span>
+                            </div>
+                            <small class="text-muted">@item.CreatedDate.ToLocalTime().ToString("dd MMM yyyy")</small>
+                        </div>
+
+                        <h5 class="card-title mb-1">
+                            @item.Title
+                            @if (!string.IsNullOrEmpty(item.Subtitle))
+                            {
+                                <span class="text-muted fw-normal fs-6"> — @item.Subtitle</span>
+                            }
+                        </h5>
+
+                        <div class="text-muted small mb-2">
+                            @item.Location &nbsp;|&nbsp; @item.WorkArrangement
+                        </div>
+
+                        <p class="card-text mb-2">@item.Summary</p>
+
+                        <div class="mb-3">
+                            @foreach (var skill in item.Skills.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis me-1">@skill</span>
+                            }
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">Posted by <strong>@item.PostedByName</strong></small>
+                            @if (!string.IsNullOrEmpty(item.ResumeUrl))
+                            {
+                                <a href="@item.ResumeUrl" target="_blank" class="btn btn-outline-success btn-sm">View Resume</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private List<FeedItemDto> items = [];
+    private bool isLoading;
+    private string searchQuery = string.Empty;
+    private string typeFilter = "all";
+    private string workFilter = string.Empty;
+    private string locationFilter = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.CurrentUser is not null)
+            await LoadFeed();
+    }
+
+    private async Task LoadFeed()
+    {
+        isLoading = true;
+        var url = $"api/feed?type={Uri.EscapeDataString(typeFilter)}&q={Uri.EscapeDataString(searchQuery)}&location={Uri.EscapeDataString(locationFilter)}&work={Uri.EscapeDataString(workFilter)}";
+        items = await Http.GetFromJsonAsync<List<FeedItemDto>>(url) ?? [];
+        isLoading = false;
+    }
+}

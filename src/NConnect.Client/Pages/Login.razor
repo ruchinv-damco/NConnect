@@ -1,0 +1,87 @@
+@page "/login"
+@using NConnect.Shared.DTOs
+@inject NConnect.Client.Services.AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>NConnect — Login / Join</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white">
+                <ul class="nav nav-tabs card-header-tabs">
+                    <li class="nav-item">
+                        <button class="nav-link @(isRegister ? "" : "active")" @onclick="() => isRegister = false">Login</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link @(isRegister ? "active" : "")" @onclick="() => isRegister = true">Join Community</button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body p-4">
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="alert alert-danger">@error</div>
+                }
+
+                @if (!isRegister)
+                {
+                    <EditForm Model="loginModel" OnValidSubmit="HandleLogin">
+                        <DataAnnotationsValidator />
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <InputText class="form-control" @bind-Value="loginModel.Email" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <InputText type="password" class="form-control" @bind-Value="loginModel.Password" />
+                        </div>
+                        <button class="btn btn-primary w-100" type="submit" disabled="@busy">Login</button>
+                    </EditForm>
+                }
+                else
+                {
+                    <EditForm Model="regModel" OnValidSubmit="HandleRegister">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        <div class="mb-2"><label class="form-label">Full Name</label><InputText class="form-control" @bind-Value="regModel.FullName" /></div>
+                        <div class="mb-2"><label class="form-label">Email</label><InputText class="form-control" @bind-Value="regModel.Email" /></div>
+                        <div class="mb-2"><label class="form-label">Password (min 8 chars)</label><InputText type="password" class="form-control" @bind-Value="regModel.Password" /></div>
+                        <div class="mb-2"><label class="form-label">Current Location</label><InputText class="form-control" @bind-Value="regModel.Location" /></div>
+                        <div class="mb-2"><label class="form-label">Professional Headline</label><InputText class="form-control" @bind-Value="regModel.ProfessionalHeadline" /></div>
+                        <div class="mb-2"><label class="form-label">Total Experience (Years)</label><InputNumber class="form-control" @bind-Value="regModel.TotalExperienceYears" /></div>
+                        <div class="mb-2"><label class="form-label">Technical Skills (comma-separated)</label><InputText class="form-control" @bind-Value="regModel.Skills" /></div>
+                        <div class="mb-3"><label class="form-label">Community Invite Code</label><InputText class="form-control" @bind-Value="regModel.InviteCode" /></div>
+                        <button class="btn btn-success w-100" type="submit" disabled="@busy">Create Account</button>
+                    </EditForm>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool isRegister;
+    private bool busy;
+    private string? error;
+    private LoginRequest loginModel = new();
+    private RegisterRequest regModel = new();
+
+    private async Task HandleLogin()
+    {
+        busy = true; error = null;
+        var (ok, err) = await Auth.LoginAsync(loginModel);
+        busy = false;
+        if (ok) Nav.NavigateTo("/");
+        else error = err;
+    }
+
+    private async Task HandleRegister()
+    {
+        busy = true; error = null;
+        var (ok, err) = await Auth.RegisterAsync(regModel);
+        busy = false;
+        if (ok) Nav.NavigateTo("/");
+        else error = err;
+    }
+}
