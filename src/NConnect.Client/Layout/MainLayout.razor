@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject NConnect.Client.Services.AuthService Auth
 @inject NavigationManager Nav
 
@@ -44,11 +45,12 @@
 </footer>
 
 @code {
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         Auth.OnChange += StateHasChanged;
-        await Auth.InitializeAsync();
     }
+
+    public void Dispose() => Auth.OnChange -= StateHasChanged;
 
     private async Task Logout()
     {

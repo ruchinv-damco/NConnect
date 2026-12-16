@@ -36,7 +36,7 @@ public class AdminFunctions(NConnectDbContext db, JwtTokenService jwt)
 
     [Function("GetPendingReports")]
     public async Task<HttpResponseData> GetPendingReports(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "admin/reports")] HttpRequestData req)
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "moderation/reports")] HttpRequestData req)
     {
         var claims = jwt.ValidateRequest(req);
         if (claims is null) return req.CreateResponse(HttpStatusCode.Unauthorized);
@@ -66,7 +66,7 @@ public class AdminFunctions(NConnectDbContext db, JwtTokenService jwt)
 
     [Function("UpdateUserStatus")]
     public async Task<HttpResponseData> UpdateUserStatus(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "admin/users/{id:guid}/status")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "moderation/users/{id:guid}/status")] HttpRequestData req,
         Guid id)
     {
         var claims = jwt.ValidateRequest(req);

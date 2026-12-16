@@ -54,11 +54,11 @@ else
     protected override async Task OnInitializedAsync()
     {
         if (Auth.CurrentUser?.IsAdmin == true)
-            reports = await Http.GetFromJsonAsync<List<ReportDto>>("api/admin/reports") ?? [];
+            reports = await Http.GetFromJsonAsync<List<ReportDto>>("api/moderation/reports") ?? [];
     }
 
     private async Task DisableUser(Guid userId)
     {
-        await Http.PutAsJsonAsync($"api/admin/users/{userId}/status", new UpdateAccountStatusRequest { Status = AccountStatus.Disabled });
+        await Http.PutAsJsonAsync($"api/moderation/users/{userId}/status", new UpdateAccountStatusRequest { Status = AccountStatus.Disabled });
     }
 }

@@ -15,15 +15,37 @@ public class AuthService(HttpClient http, IJSRuntime js)
 
     public async Task InitializeAsync()
     {
-        var token = await js.InvokeAsync<string?>("localStorage.getItem", TokenKey);
-        var userJson = await js.InvokeAsync<string?>("localStorage.getItem", UserKey);
-
-        if (!string.IsNullOrWhiteSpace(token) && !string.IsNullOrWhiteSpace(userJson))
+        CurrentUser = null;
+        http.DefaultRequestHeaders.Authorization = null;
+        try
         {
-            CurrentUser = System.Text.Json.JsonSerializer.Deserialize<AuthResponse>(userJson);
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            OnChange?.Invoke();
+            var token = await js.InvokeAsync<string?>("localStorage.getItem", TokenKey);
+            var userJson = await js.InvokeAsync<string?>("localStorage.getItem", UserKey);
+
+            if (!string.IsNullOrWhiteSpace(token) && !string.IsNullOrWhiteSpace(userJson))
+            {
+                var user = System.Text.Json.JsonSerializer.Deserialize<AuthResponse>(userJson);
+                if (user is not null && user.UserId != Guid.Empty && !string.IsNullOrWhiteSpace(user.Email))
+                {
+                    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    CurrentUser = user;
+                }
+            }
         }
+        catch (System.Text.Json.JsonException) { }
+        catch (FormatException) { }
+        catch (JSException) { }
+
+        if (CurrentUser is null)
+        {
+            try
+            {
+                await js.InvokeVoidAsync("localStorage.removeItem", TokenKey);
+                await js.InvokeVoidAsync("localStorage.removeItem", UserKey);
+            }
+            catch (JSException) { /* Storage may be unavailable; allow signed-out startup. */ }
+        }
+        OnChange?.Invoke();
     }
 
     public async Task<(bool Success, string? Error)> LoginAsync(LoginRequest req)
@@ -41,9 +63,15 @@ public class AuthService(HttpClient http, IJSRuntime js)
 
     public async Task<(bool Success, string? Error)> RegisterAsync(RegisterRequest req)
     {
-        var res = await http.PostAsJsonAsync("api/auth/register", req);
+        using var res = await http.PostAsJsonAsync("api/auth/register", req);
         if (!res.IsSuccessStatusCode)
-            return (false, await res.Content.ReadAsStringAsync());
+            return (false, res.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Forbidden => "Invalid community invite code.",
+                System.Net.HttpStatusCode.Conflict => "An account with this email already exists. Please log in.",
+                System.Net.HttpStatusCode.BadRequest => "Please check your registration details and try again.",
+                _ => "Unable to create your account right now. Please try again later."
+            });
 
         var auth = await res.Content.ReadFromJsonAsync<AuthResponse>();
         if (auth is null) return (false, "Unexpected response.");
