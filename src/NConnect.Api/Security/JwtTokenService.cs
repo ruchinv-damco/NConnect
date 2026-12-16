@@ -33,7 +33,10 @@ public class JwtTokenService(IConfiguration config)
 
     public TokenClaims? ValidateRequest(HttpRequestData req)
     {
-        if (!req.Headers.TryGetValues("Authorization", out var values)) return null;
+        // Static Web Apps uses Authorization for its own managed backend token.
+        // Prefer our application header; retain Authorization for existing API clients.
+        if (!req.Headers.TryGetValues("X-NConnect-Authorization", out var values) &&
+            !req.Headers.TryGetValues("Authorization", out values)) return null;
         var auth = values.FirstOrDefault();
         if (string.IsNullOrWhiteSpace(auth) || !auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             return null;

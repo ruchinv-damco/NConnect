@@ -61,7 +61,7 @@ else
                     <input class="form-control" placeholder="Location" @bind="locationFilter" />
                 </div>
                 <div class="col-md-1 d-grid">
-                    <button class="btn btn-dark" @onclick="LoadFeed">Go</button>
+                    <button class="btn btn-dark" @onclick="LoadFeed" disabled="@isLoading">Go</button>
                 </div>
             </div>
         </div>
@@ -72,6 +72,20 @@ else
         <div class="text-center py-5">
             <div class="spinner-border text-primary" role="status"></div>
             <div class="text-muted mt-2">Loading feed...</div>
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(feedError))
+    {
+        <div class="alert alert-danger" role="alert">
+            <p class="mb-2">@feedError</p>
+            @if (requiresLogin)
+            {
+                <a href="/login" class="btn btn-outline-danger btn-sm">Log in again</a>
+            }
+            else
+            {
+                <button class="btn btn-outline-danger btn-sm" @onclick="LoadFeed">Try again</button>
+            }
         </div>
     }
     else if (items.Count == 0)
@@ -134,6 +148,8 @@ else
 @code {
     private List<FeedItemDto> items = [];
     private bool isLoading;
+    private string? feedError;
+    private bool requiresLogin;
     private string searchQuery = string.Empty;
     private string typeFilter = "all";
     private string workFilter = string.Empty;
@@ -147,9 +163,33 @@ else
 
     private async Task LoadFeed()
     {
+        if (isLoading) return;
         isLoading = true;
-        var url = $"api/feed?type={Uri.EscapeDataString(typeFilter)}&q={Uri.EscapeDataString(searchQuery)}&location={Uri.EscapeDataString(locationFilter)}&work={Uri.EscapeDataString(workFilter)}";
-        items = await Http.GetFromJsonAsync<List<FeedItemDto>>(url) ?? [];
-        isLoading = false;
+        feedError = null;
+        requiresLogin = false;
+        try
+        {
+            var url = $"api/feed?type={Uri.EscapeDataString(typeFilter)}&q={Uri.EscapeDataString(searchQuery)}&location={Uri.EscapeDataString(locationFilter)}&work={Uri.EscapeDataString(workFilter)}";
+            items = await Http.GetFromJsonAsync<List<FeedItemDto>>(url) ?? [];
+        }
+        catch (HttpRequestException ex)
+        {
+            requiresLogin = ex.StatusCode == System.Net.HttpStatusCode.Unauthorized;
+            feedError = requiresLogin
+                ? "Your session could not be verified. Please log in again."
+                : "Unable to load the feed. Check your connection and try again.";
+        }
+        catch (OperationCanceledException)
+        {
+            feedError = "Loading the feed timed out. Please try again.";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            feedError = "The feed returned an unexpected response. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 }

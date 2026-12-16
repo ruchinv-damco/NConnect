@@ -9,6 +9,7 @@ public class AuthService(HttpClient http, IJSRuntime js)
 {
     private const string TokenKey = "nconnect_token";
     private const string UserKey = "nconnect_user";
+    private const string AuthHeader = "X-NConnect-Authorization";
 
     public AuthResponse? CurrentUser { get; private set; }
     public event Action? OnChange;
@@ -17,6 +18,7 @@ public class AuthService(HttpClient http, IJSRuntime js)
     {
         CurrentUser = null;
         http.DefaultRequestHeaders.Authorization = null;
+        http.DefaultRequestHeaders.Remove(AuthHeader);
         try
         {
             var token = await js.InvokeAsync<string?>("localStorage.getItem", TokenKey);
@@ -27,7 +29,7 @@ public class AuthService(HttpClient http, IJSRuntime js)
                 var user = System.Text.Json.JsonSerializer.Deserialize<AuthResponse>(userJson);
                 if (user is not null && user.UserId != Guid.Empty && !string.IsNullOrWhiteSpace(user.Email))
                 {
-                    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    SetAuthHeader(token);
                     CurrentUser = user;
                 }
             }
@@ -84,6 +86,7 @@ public class AuthService(HttpClient http, IJSRuntime js)
     {
         CurrentUser = null;
         http.DefaultRequestHeaders.Authorization = null;
+        http.DefaultRequestHeaders.Remove(AuthHeader);
         await js.InvokeVoidAsync("localStorage.removeItem", TokenKey);
         await js.InvokeVoidAsync("localStorage.removeItem", UserKey);
         OnChange?.Invoke();
@@ -92,9 +95,16 @@ public class AuthService(HttpClient http, IJSRuntime js)
     private async Task SetSessionAsync(AuthResponse auth)
     {
         CurrentUser = auth;
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
+        SetAuthHeader(auth.Token);
         await js.InvokeVoidAsync("localStorage.setItem", TokenKey, auth.Token);
         await js.InvokeVoidAsync("localStorage.setItem", UserKey, System.Text.Json.JsonSerializer.Serialize(auth));
         OnChange?.Invoke();
+    }
+
+    private void SetAuthHeader(string token)
+    {
+        var value = new AuthenticationHeaderValue("Bearer", token).ToString();
+        http.DefaultRequestHeaders.Remove(AuthHeader);
+        http.DefaultRequestHeaders.Add(AuthHeader, value);
     }
 }
