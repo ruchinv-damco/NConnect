@@ -23,4 +23,9 @@
     <ProjectReference Include="..\NConnect.Shared\NConnect.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="local.settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <None Update="local.settings.example.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>

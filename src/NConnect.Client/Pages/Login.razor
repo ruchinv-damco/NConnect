@@ -19,7 +19,7 @@
                 </ul>
             </div>
             <div class="card-body p-4">
-                @if (!string.IsNullOrEmpty(error))
+                @if (!isRegister && !string.IsNullOrEmpty(error))
                 {
                     <div class="alert alert-danger">@error</div>
                 }
@@ -41,9 +41,8 @@
                 }
                 else
                 {
-                    <EditForm Model="regModel" OnValidSubmit="HandleRegister">
+                    <EditForm Model="regModel" OnValidSubmit="HandleRegister" OnInvalidSubmit="() => error = null">
                         <DataAnnotationsValidator />
-                        <ValidationSummary />
                         <div class="mb-2"><label class="form-label">Full Name</label><InputText class="form-control" @bind-Value="regModel.FullName" /></div>
                         <div class="mb-2"><label class="form-label">Email</label><InputText class="form-control" @bind-Value="regModel.Email" /></div>
                         <div class="mb-2"><label class="form-label">Password (min 8 chars)</label><InputText type="password" class="form-control" @bind-Value="regModel.Password" /></div>
@@ -52,7 +51,14 @@
                         <div class="mb-2"><label class="form-label">Total Experience (Years)</label><InputNumber class="form-control" @bind-Value="regModel.TotalExperienceYears" /></div>
                         <div class="mb-2"><label class="form-label">Technical Skills (comma-separated)</label><InputText class="form-control" @bind-Value="regModel.Skills" /></div>
                         <div class="mb-3"><label class="form-label">Community Invite Code</label><InputText class="form-control" @bind-Value="regModel.InviteCode" /></div>
-                        <button class="btn btn-success w-100" type="submit" disabled="@busy">Create Account</button>
+                        <div aria-live="polite">
+                            <ValidationSummary />
+                            @if (!string.IsNullOrEmpty(error))
+                            {
+                                <div class="alert alert-danger" role="alert">@error</div>
+                            }
+                        </div>
+                        <button class="btn btn-success w-100" type="submit" disabled="@busy">@(busy ? "Creating account…" : "Create Account")</button>
                     </EditForm>
                 }
             </div>
@@ -78,10 +84,29 @@
 
     private async Task HandleRegister()
     {
+        if (busy) return;
         busy = true; error = null;
-        var (ok, err) = await Auth.RegisterAsync(regModel);
-        busy = false;
-        if (ok) Nav.NavigateTo("/");
-        else error = err;
+        try
+        {
+            var (ok, err) = await Auth.RegisterAsync(regModel);
+            if (ok) Nav.NavigateTo("/");
+            else error = string.IsNullOrWhiteSpace(err) ? "Unable to create your account. Please try again." : err;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Unable to reach the server. Check your connection and try again.";
+        }
+        catch (OperationCanceledException)
+        {
+            error = "The request timed out. Please try again. If your account was created, you can log in.";
+        }
+        catch (Exception)
+        {
+            error = "We couldn't complete registration. Please try logging in, or try again later.";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 }

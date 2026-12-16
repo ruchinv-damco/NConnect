@@ -1,0 +1,48 @@
+NConnect - local test users
+===========================
+Database: (localdb)\mssqllocaldb / NConnectDb
+Frontend: https://localhost:52594/login
+Verified: 2026-12-16
+
+These are fictional local test accounts. All six accounts are currently active,
+regular users (not administrators). This file is intended to be kept in the
+repository for local testing. These credentials are not production credentials.
+
+Name: Demo Recruiter
+Email: recruiter.demo@example.invalid
+Password: LocalDemo!2026
+Data: Six demo job openings.
+
+Name: Demo Backend Engineer
+Email: backend.demo@example.invalid
+Password: LocalDemo!2026
+Data: Two demo job-seeker posts.
+
+Name: Demo Frontend Engineer
+Email: frontend.demo@example.invalid
+Password: LocalDemo!2026
+Data: One demo job-seeker post.
+
+Name: Demo QA Engineer
+Email: qa.demo@example.invalid
+Password: LocalDemo!2026
+Data: One demo job-seeker post.
+
+Name: Local Signup Test
+Email: codex.signup.20261216@example.invalid
+Password: LocalTest!20261216
+Purpose: End-to-end signup and login verification.
+
+Name: Local Moderation Test
+Email: codex.moderation.815e0f19707c4d6d8fcee208a3b5ac30@example.invalid
+Password: Unavailable - randomly generated for the API test and not retained.
+Purpose: Temporary administrator authorization tests. Restored to a regular,
+active account afterward. Its password has not been reset.
+
+Notes
+-----
+- The database stores password hashes, so the unavailable password cannot be
+  read back as plaintext. Use the other five accounts for interactive testing.
+- Default local community invite code: NCONNECT-2026.
+- The ten seeded feed posts are clearly marked [Demo].
+- No deployment or release was performed when this file was created.
