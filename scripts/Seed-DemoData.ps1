@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-Creates fictional NConnect users and posts through the running API.
+Sets up local development services and creates fictional NConnect users and posts.
 .EXAMPLE
 ./scripts/Seed-DemoData.ps1 -Target Local
 .EXAMPLE
@@ -29,6 +29,10 @@ if (($Target -eq 'Local' -and !$ApiBaseUrl.IsLoopback) -or
     throw 'Local requires a loopback API URL; Azure requires a remote HTTPS API URL.'
 }
 $api = $ApiBaseUrl.AbsoluteUri.TrimEnd('/')
+$localSetup = $null
+if ($Target -eq 'Local') {
+    $localSetup = & "$PSScriptRoot/Initialize-LocalDemo.ps1" -ApiBaseUrl $ApiBaseUrl
+}
 
 function Invoke-DemoApi {
     param([string] $Method, [string] $Path, [hashtable] $Headers = @{}, $Body)
@@ -152,3 +156,4 @@ foreach ($seeker in $seekers) {
     JobsCreated=$createdJobs; SeekersCreated=$createdSeekers; PostsSkipped=$skippedPosts;
     PostsVerified=($jobs.Count+$seekers.Count)
 }
+if ($null -ne $localSetup) { $localSetup }

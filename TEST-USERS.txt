@@ -8,8 +8,10 @@ These are fictional test accounts, all regular users (not administrators).
 The five accounts with known passwords also exist on the Azure test site.
 Seed-DemoData.ps1 recreates those five users and their ten demo posts locally
 or on Azure; it does not recreate the temporary moderation test account.
-The local database was backed up for removal on 2026-12-16. Reapply migrations
-and run the seed script to recreate it. This file is intentionally kept in the
+The local database was backed up for removal on 2026-12-16. Running
+scripts/Seed-DemoData.ps1 -Target Local now recreates a missing local database,
+applies migrations, starts the local services, and seeds the demo data.
+This file is intentionally kept in the
 repository for testing; do not reuse these passwords for real accounts.
 
 Name: Demo Recruiter
