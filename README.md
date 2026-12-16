@@ -76,3 +76,20 @@ The Development frontend configuration points to `http://localhost:7071/`, inclu
 ## Production
 
 The API address override applies only in Development on a loopback frontend address. Production continues to use same-origin `/api` requests. These local setup steps do not publish or deploy anything.
+
+## Recreate demo data
+
+Use PowerShell 7 from the repository root:
+
+```powershell
+./scripts/Seed-DemoData.ps1 -Target Local
+./scripts/Seed-DemoData.ps1 -Target Azure
+```
+
+The local database must exist, have migrations applied, and have its API running first. The script seeds five regular users, six `[Demo]` job openings, and four `[Demo]` seeker posts through the API. Credentials are documented in `TEST-USERS.txt`; the temporary moderation account with an unknown password is not recreated. The five known accounts also exist on Azure.
+
+Repeated sequential runs reuse users and skip matching posts (owner, type, title, and company for jobs). Existing content and passwords are never changed. A password mismatch, existing duplicates, or a potentially truncated duplicate lookup stops the script. Run only one seed process at a time; the API does not enforce post uniqueness across concurrent requests. A timeout can be followed by another run, which checks for a saved record before creating it again.
+
+Use `-InviteCode` if the configured invite code differs, or `-ApiBaseUrl 'http://localhost:7072/api/'` for another local API port. Azure URLs must use HTTPS. Tokens are never printed. This script does not create databases, apply migrations, deploy code, or copy local database files to Azure.
+
+Local `.bak` backups belong in `local-backups/`, which Git ignores. If the local database has been removed, recreate it with the migration steps above and run the local seed command, or restore a backup using SQL Server tools. Neither backup files nor SQL data files should be committed.

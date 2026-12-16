@@ -4,9 +4,13 @@ Database: (localdb)\mssqllocaldb / NConnectDb
 Frontend: https://localhost:52594/login
 Verified: 2026-12-16
 
-These are fictional local test accounts. All six accounts are currently active,
-regular users (not administrators). This file is intended to be kept in the
-repository for local testing. These credentials are not production credentials.
+These are fictional test accounts, all regular users (not administrators).
+The five accounts with known passwords also exist on the Azure test site.
+Seed-DemoData.ps1 recreates those five users and their ten demo posts locally
+or on Azure; it does not recreate the temporary moderation test account.
+The local database was backed up for removal on 2026-12-16. Reapply migrations
+and run the seed script to recreate it. This file is intentionally kept in the
+repository for testing; do not reuse these passwords for real accounts.
 
 Name: Demo Recruiter
 Email: recruiter.demo@example.invalid
@@ -45,4 +49,4 @@ Notes
   read back as plaintext. Use the other five accounts for interactive testing.
 - Default local community invite code: NCONNECT-2026.
 - The ten seeded feed posts are clearly marked [Demo].
-- No deployment or release was performed when this file was created.
+- Reusable seed script: scripts/Seed-DemoData.ps1 (requires PowerShell 7).

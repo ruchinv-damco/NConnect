@@ -4,3 +4,4 @@ obj/
 *.user
 *.suo
 src/NConnect.Api/local.settings.json
+local-backups/
