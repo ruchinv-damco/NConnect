@@ -61,6 +61,22 @@ try{
   using var ownerHttp=Client(owner);using var appHttp=Client(applicant);using var outsiderHttp=Client(outsider);using var anonymous=Client(null);
   var ready=false;for(var attempt=0;attempt<45;attempt++){try{using var r=await ownerHttp.GetAsync("careers/jobs");if(r.IsSuccessStatusCode){ready=true;break;}}catch(HttpRequestException){}await Task.Delay(500);}
   if(!ready)throw new Exception("Test API did not start; inspect isolated host startup.");
+  // The retired field is absent from the form and must not block create/update.
+  var jobRequest=new {JobTitle="Optional instructions check",CompanyName="Checks",Description="Test description",RequiredSkills="C#",ExperienceRequired="3 years",Location="India"};
+  using(var created=await ownerHttp.PostAsJsonAsync("jobs",jobRequest)){
+   Check(created.StatusCode==HttpStatusCode.Created,"Job can be published with application instructions omitted");
+   var createdId=(await created.Content.ReadFromJsonAsync<JobOpeningDto>())!.JobId;
+   Check((await ownerHttp.GetFromJsonAsync<JobOpeningDto>($"jobs/{createdId}"))!.ApplicationInstructions=="","Omitted instructions stored safely as empty text");
+   await db.JobOpenings.Where(j=>j.JobId==createdId).ExecuteUpdateAsync(x=>x.SetProperty(j=>j.ApplicationInstructions,"Historical instructions"));
+   using var updated=await ownerHttp.PutAsJsonAsync($"jobs/{createdId}",jobRequest);
+   Check(updated.StatusCode==HttpStatusCode.NoContent,"Job can be edited with application instructions omitted");
+   Check((await ownerHttp.GetFromJsonAsync<JobOpeningDto>($"jobs/{createdId}"))!.ApplicationInstructions=="Historical instructions","Editing without retired field preserves stored historical instructions");
+   using var oversized=await ownerHttp.PostAsJsonAsync("jobs",new {jobRequest.JobTitle,jobRequest.CompanyName,jobRequest.Description,jobRequest.RequiredSkills,jobRequest.ExperienceRequired,jobRequest.Location,ApplicationInstructions=new string('x',1001)});
+   Check(oversized.StatusCode==HttpStatusCode.BadRequest,"Legacy instructions retain maximum length validation");
+   using var invalid=await ownerHttp.PostAsJsonAsync("jobs",new {JobTitle="",jobRequest.CompanyName,jobRequest.Description,jobRequest.RequiredSkills,jobRequest.ExperienceRequired,jobRequest.Location});
+   Check(invalid.StatusCode==HttpStatusCode.BadRequest,"Visible required job fields remain validated");
+   await ownerHttp.DeleteAsync($"jobs/{createdId}");
+  }
   Check((await anonymous.GetAsync("careers/jobs")).StatusCode==HttpStatusCode.Unauthorized,"Jobs require authentication");
   Check((await outsiderHttp.GetFromJsonAsync<List<CareerJobDto>>("careers/jobs?mine=true"))!.Count==0,"Hiring excludes other owners");
   using(var response=await appHttp.PutAsJsonAsync($"careers/jobs/{job.JobId}/status",new JobStatusRequest(false))){Console.WriteLine("Status response: "+(int)response.StatusCode+" "+await response.Content.ReadAsStringAsync());Check(response.StatusCode==HttpStatusCode.NotFound,"Other users cannot close jobs");}

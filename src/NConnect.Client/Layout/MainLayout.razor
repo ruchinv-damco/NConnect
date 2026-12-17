@@ -16,8 +16,8 @@
     }
     <a class="app-brand" href="/">NConnect</a>
     <nav class="header-nav" aria-label="Main navigation">
-    <a class="header-link" href="/">Home</a>
-    @if(Auth.CurrentUser is not null){<a class="header-link" href="/profile">Profile</a>@if(Auth.CurrentUser.IsAdmin){<a class="header-link" href="/admin">Admin</a>}<button class="header-link" @onclick="Logout">Logout</button>}
+    <a class="header-link header-icon-link" href="/" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/></svg><span>Home</span></a>
+    @if(Auth.CurrentUser is not null){<a class="header-link header-icon-link" href="/profile" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Profile</span></a>@if(Auth.CurrentUser.IsAdmin){<a class="header-link" href="/admin">Admin</a>}<button class="header-link header-icon-link" title="Logout" aria-label="Logout" @onclick="Logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h12"/></svg><span>Logout</span></button>}
     else{<a class="header-link" href="/login">Login / Join</a>}
     </nav>
 </header>

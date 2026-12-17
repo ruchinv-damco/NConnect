@@ -73,7 +73,7 @@ public class JobOpeningFunctions(NConnectDbContext db, JwtTokenService jwt)
             Location = body.Location.Trim(),
             WorkArrangement = body.WorkArrangement,
             EmploymentType = body.EmploymentType,
-            ApplicationInstructions = body.ApplicationInstructions.Trim()
+            ApplicationInstructions = body.ApplicationInstructions?.Trim() ?? string.Empty
         };
 
         db.JobOpenings.Add(job);
@@ -109,7 +109,7 @@ public class JobOpeningFunctions(NConnectDbContext db, JwtTokenService jwt)
         job.Location = body.Location.Trim();
         job.WorkArrangement = body.WorkArrangement;
         job.EmploymentType = body.EmploymentType;
-        job.ApplicationInstructions = body.ApplicationInstructions.Trim();
+        if (body.ApplicationInstructions is not null) job.ApplicationInstructions = body.ApplicationInstructions.Trim();
         job.Status = body.Status;
         job.UpdatedDate = DateTime.UtcNow;
 

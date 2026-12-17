@@ -36,7 +36,7 @@ public class CreateJobOpeningRequest
     [Required, MaxLength(120)] public string Location { get; set; } = string.Empty;
     public WorkArrangement WorkArrangement { get; set; }
     public EmploymentType EmploymentType { get; set; }
-    [Required, MaxLength(1000)] public string ApplicationInstructions { get; set; } = string.Empty;
+    [MaxLength(1000)] public string? ApplicationInstructions { get; set; }
 }
 
 public class UpdateJobOpeningRequest : CreateJobOpeningRequest

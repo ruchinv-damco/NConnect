@@ -35,7 +35,6 @@ else
             {
                 <p class="job-description">@job.Description</p><small class="nc-muted">@job.RequiredSkills</small>
                 @if(!string.IsNullOrWhiteSpace(job.SalaryRange)){<small class="nc-muted">@job.SalaryRange · @job.ExperienceRequired</small>}
-                @if(!string.IsNullOrWhiteSpace(job.ApplicationInstructions)){<details><summary>Application details</summary><p>@job.ApplicationInstructions</p></details>}
                 <div class="recruiter-compact"><small class="nc-muted">Recruiter · @job.PostedByName</small><ContactDetails Email="@job.ContactEmail" Phone="@job.ContactNumber"/></div>
                 <PrivateNote Value="@job.Note" OnSave="v => SaveState(job, v, job.Color)"/>
                 <div class="job-actions">
