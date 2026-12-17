@@ -12,11 +12,16 @@
 <label>Professional headline<InputText @bind-Value="model.ProfessionalHeadline"/></label>
 <div class="filter-panel"><label>Location<InputText @bind-Value="model.Location"/></label><label>Experience (years)<InputNumber @bind-Value="model.TotalExperienceYears"/></label></div>
 <label>Skills<InputText @bind-Value="model.Skills"/></label>
-<label>Phone<InputText @bind-Value="model.ContactNumber"/></label>
-<label class="check-label"><InputCheckbox @bind-Value="model.ShowContactInPosts"/> Show phone on my job postings</label>
-<div class="resume-row"><label class="nc-button file-button">Update resume<InputFile OnChange="UploadResume" accept="application/pdf,.pdf" disabled="@(saving || Media.Profile?.UploadsEnabled != true)"/></label><button type="button" class="nc-button" @onclick="RemoveResume" disabled="@(saving || Media.Profile?.ResumeId is null)">Remove resume</button></div>
+<div class="profile-phone-row"><label>Phone<InputText @bind-Value="model.ContactNumber"/></label><label class="check-label"><InputCheckbox @bind-Value="model.ShowContactInPosts"/> <span>Show phone on my job postings</span></label></div>
+<div class="resume-row">
+<div class="resume-status" role="status"><span aria-hidden="true">@(Media.Profile?.ResumeId is not null ? "✓" : "—")</span><div><strong>@(Media.Profile?.ResumeId is not null ? "Resume available" : "No resume uploaded")</strong><small class="nc-muted">@(Media.Profile?.ResumeId is not null ? "PDF · 2 MB maximum" : "Upload a PDF up to 2 MB")</small></div></div>
+<div class="resume-actions">
+<button type="button" class="nc-button resume-icon" title="Download resume" aria-label="Download resume" @onclick="DownloadResume" disabled="@(saving || Media.Profile?.ResumeId is null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></button>
+<label class="nc-button file-button resume-icon" title="Upload or replace resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg><InputFile OnChange="UploadResume" aria-label="Upload or replace resume" accept="application/pdf,.pdf" disabled="@(saving || Media.Profile?.UploadsEnabled != true)"/></label>
+<button type="button" class="nc-button resume-icon resume-remove" title="Remove resume" aria-label="Remove resume" @onclick="RemoveResume" disabled="@(saving || Media.Profile?.ResumeId is null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
+</div></div>
 @if(Media.Profile?.UploadsEnabled!=true){<small class="nc-muted">File storage has not been configured by the administrator.</small>}
-<button class="nc-button primary" disabled="@saving" type="submit">Save profile</button>
+<div class="profile-save"><button class="nc-button primary" disabled="@saving" type="submit">Save Profile</button></div>
 </EditForm>}
 <small role="status">@notice</small>
 </section>
@@ -25,5 +30,6 @@
     protected override async Task OnInitializedAsync(){try{await Media.Refresh();var p=Media.Profile;if(p is not null)model=new(){FullName=p.FullName,Location=p.Location,ProfessionalHeadline=p.ProfessionalHeadline,TotalExperienceYears=p.TotalExperienceYears,Skills=p.Skills,ContactNumber=p.ContactNumber,ShowContactInPosts=p.ShowContactInPosts,AvailabilityStatus=p.AvailabilityStatus==AvailabilityStatus.Interviewing?AvailabilityStatus.ActivelyLooking:p.AvailabilityStatus};}catch(HttpRequestException){error="Unable to load profile. Please log in and retry.";}}
     private async Task Save(){saving=true;error="";try{using var res=await Http.PutAsJsonAsync("api/profile/me",model);await NConnect.Client.Services.MediaClient.Check(res);await Media.Refresh();Nav.NavigateTo("/");}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}finally{saving=false;}}
     private async Task UploadResume(InputFileChangeEventArgs e){saving=true;error="";try{await Media.Upload("resume",e.File);notice="Resume updated.";}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException or IOException){error=ex.Message;}finally{saving=false;}}
+    private async Task DownloadResume(){if(Media.Profile?.ResumeId is not Guid id)return;saving=true;error="";try{await Media.Download(id);}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}finally{saving=false;}}
     private async Task RemoveResume(){saving=true;error="";try{await Media.Remove("resume");notice="Profile resume removed. Submitted applications keep their original resume.";}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}finally{saving=false;}}
 }
