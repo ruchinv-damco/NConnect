@@ -11,7 +11,7 @@ else{
 <EditForm Model="model" OnValidSubmit="Submit"><DataAnnotationsValidator/><ValidationSummary/>
 <label>Job title<InputText @bind-Value="model.JobTitle"/></label><label>Company<InputText @bind-Value="model.CompanyName"/></label>
 <div class="filter-panel"><label>Location<InputText @bind-Value="model.Location"/></label><label>Work mode<InputSelect @bind-Value="model.WorkArrangement">@foreach(var v in Enum.GetValues<WorkArrangement>()){<option value="@v">@v</option>}</InputSelect></label><label>Employment type<InputSelect @bind-Value="model.EmploymentType">@foreach(var v in Enum.GetValues<EmploymentType>()){<option value="@v">@v</option>}</InputSelect></label><label>Experience<InputText @bind-Value="model.ExperienceRequired" placeholder="e.g. 3–5 years"/></label></div>
-<label>Salary range (optional)<InputText @bind-Value="model.SalaryRange"/></label><label>Skills<InputText @bind-Value="model.RequiredSkills"/></label><label>Description<InputTextArea @bind-Value="model.Description" rows="3"/></label><label>Application details<InputTextArea @bind-Value="model.ApplicationInstructions" rows="2"/></label>
+<label>Salary range (optional)<InputText @bind-Value="model.SalaryRange"/></label><label>Skills<InputText @bind-Value="model.RequiredSkills"/></label><label>Description<InputTextArea @bind-Value="model.Description" rows="3"/></label>
 <div class="job-actions"><button class="nc-button primary" type="submit" disabled="@saving">@(saving?"Publishing…":"Publish · Open")</button><a class="nc-button" href="/?tab=hiring">Cancel</a></div>
 </EditForm>}
 </section>

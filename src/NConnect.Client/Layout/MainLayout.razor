@@ -7,16 +7,23 @@
 <header class="app-header">
     @if(Auth.CurrentUser is not null)
     {
-        <div class="avatar-anchor"><button class="nc-avatar my-avatar" aria-label="Edit profile picture" aria-expanded="@photoEditor" @onclick="OpenPhoto">@if(photo is not null){<img src="@photo" alt=""/>}else{@ApplicantAvatar.Initials(Auth.CurrentUser.FullName)}<span class="camera-badge" aria-hidden="true">📷</span></button>
-        @if(photoEditor){<section class="photo-editor" role="dialog" aria-label="Edit profile picture"><div class="job-actions"><strong>Profile picture</strong><button class="nc-button" aria-label="Cancel photo changes" @onclick="CancelPhoto">✕</button></div><label class="photo-picker" title="Choose profile picture">@if(draftPhoto is not null){<img src="@draftPhoto" alt="Selected photo"/>}else{@ApplicantAvatar.Initials(Auth.CurrentUser.FullName)}<span class="camera-overlay">📷</span><InputFile id="photo-picker" OnChange="ChoosePhoto" accept="image/jpeg,image/png,image/webp" disabled="@saving"/></label><div class="job-actions"><button class="nc-button" disabled="@saving" @onclick="RemovePhoto">Remove</button><button class="nc-button primary" disabled="@(saving || Media.Profile?.UploadsEnabled != true)" @onclick="SavePhoto">@(saving ? "Saving…" : "Save")</button></div><small role="alert">@photoError</small></section>}
+        <div class="header-user">
+        <div class="avatar-anchor"><button class="nc-avatar my-avatar" aria-label="Edit profile picture" aria-expanded="@photoEditor" @onclick="OpenPhoto">@if(photo is not null){<img src="@photo" alt=""/>}else{@ApplicantAvatar.Initials(DisplayName)}<span class="camera-badge" aria-hidden="true">📷</span></button>
+        @if(photoEditor){<section class="photo-editor" role="dialog" aria-label="Edit profile picture"><div class="job-actions"><strong>Profile picture</strong><button class="nc-button" aria-label="Cancel photo changes" @onclick="CancelPhoto">✕</button></div><label class="photo-picker" title="Choose profile picture">@if(draftPhoto is not null){<img src="@draftPhoto" alt="Selected photo"/>}else{@ApplicantAvatar.Initials(DisplayName)}<span class="camera-overlay">📷</span><InputFile id="photo-picker" OnChange="ChoosePhoto" accept="image/jpeg,image/png,image/webp" disabled="@saving"/></label><div class="job-actions"><button class="nc-button" disabled="@saving" @onclick="RemovePhoto">Remove</button><button class="nc-button primary" disabled="@(saving || Media.Profile?.UploadsEnabled != true)" @onclick="SavePhoto">@(saving ? "Saving…" : "Save")</button></div><small role="alert">@photoError</small></section>}
+        </div>
+        <span class="header-user-name" title="@DisplayName">@DisplayName</span>
         </div>
     }
     <a class="app-brand" href="/">NConnect</a>
+    <nav class="header-nav" aria-label="Main navigation">
+    <a class="header-link" href="/">Home</a>
     @if(Auth.CurrentUser is not null){<a class="header-link" href="/profile">Profile</a>@if(Auth.CurrentUser.IsAdmin){<a class="header-link" href="/admin">Admin</a>}<button class="header-link" @onclick="Logout">Logout</button>}
     else{<a class="header-link" href="/login">Login / Join</a>}
+    </nav>
 </header>
 <main class="app-main">@Body</main>
 @code {
+    private string DisplayName => Media.Profile?.FullName ?? Auth.CurrentUser?.FullName ?? "";
     private string? photo,draftPhoto;private string photoError="";private bool photoEditor,saving,removePhoto;private IBrowserFile? pending;
     protected override async Task OnInitializedAsync(){Auth.OnChange+=AuthChanged;Media.Changed+=MediaChanged;if(Auth.CurrentUser is not null)await LoadPhoto();}
     private void AuthChanged(){_=InvokeAsync(async()=>{photo=null;if(Auth.CurrentUser is not null)await LoadPhoto();StateHasChanged();});}

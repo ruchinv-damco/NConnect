@@ -4,6 +4,7 @@
 @inject NConnect.Client.Services.AuthService Auth
 @inject NConnect.Client.Services.MediaClient Media
 <PageTitle>NConnect — Careers</PageTitle>
+<div class="home-watermark" aria-hidden="true"></div>
 @if (Auth.CurrentUser is null)
 {
     <section class="nc-card"><h2>Welcome to NConnect</h2><p>People. Opportunities. Connections.</p><a class="nc-button primary" href="/login">Login / Join</a></section>

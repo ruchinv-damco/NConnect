@@ -13,10 +13,17 @@ The app stores photo/resume bytes in a **private, dedicated B2 bucket**. SQL hol
 "B2__KeyId": "your-key-id",
 "B2__ApplicationKey": "your-application-key",
 "B2__BucketId": "your-private-bucket-id",
+"B2__Environment": "Development",
 "B2__FreeCapsConfirmed": "true"
 ```
 
 Never put these settings in the Client project or commit real values. Leave `FreeCapsConfirmed` false until the dedicated bucket and provider caps are verified. Restart the API after configuration. Uploads and downloads fail closed when configuration is missing; the app does not create resources or turn on billing automatically.
+
+Use two private buckets, for example `nconnect-test-<unique suffix>` and `nconnect-production-<unique suffix>`. Create a separate application key restricted to each bucket. The local API must use only the test bucket with `B2__Environment=Development`. Azure production must use only the production bucket with `B2__Environment=Production`. This value must match `App__Environment` or file storage remains disabled. Configure server settings independently, never copy the production key into local settings. Leave bucket encryption at the included default and avoid replication, Object Lock, or other optional features for this setup. Set a lifecycle rule to delete hidden previous versions so replacement files do not accumulate indefinitely.
+
+For a strict no-charge setup, keep the dedicated B2 account without a billing method and set every available daily spending cap to $0 before uploading files. Caps are account-wide, so test and production share the provider allowance even though their files and keys are isolated. If either reaches a cap, transfers may stop in both environments. Provider terms can change. Stop transfers and review the configuration if the free allowance changes. The app does not add a billing method or automatically upgrade a plan.
+
+Leave Event Notifications disabled. Backblaze does not provide spending caps for Class D operations, which include outbound event notifications. The app uses only file upload, download, list and delete operations. Allow up to ten minutes for provider cap changes to take effect before running a live upload test.
 
 ## Built-in conservative limits
 
