@@ -1,0 +1,12 @@
+@inject IJSRuntime JS
+<div class="contact-inline">
+    @if (!string.IsNullOrWhiteSpace(Email)) { <span class="contact-pair"><a href="mailto:@Email">@Email</a><button class="copy-contact" @ref="emailButton" aria-label="Copy email" title="Copy email" @onclick="e => Copy(Email, false, e)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></svg></button></span> }
+    @if (!string.IsNullOrWhiteSpace(Phone)) { <span class="contact-pair"><a href="tel:@Phone">@Phone</a><button class="copy-contact" @ref="phoneButton" aria-label="Copy phone" title="Copy phone" @onclick="e => Copy(Phone, true, e)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></svg></button></span> }
+    <span class="sr-only" role="status">@message</span>
+</div>
+@code {
+    [Parameter] public string? Email { get; set; }
+    [Parameter] public string? Phone { get; set; }
+    private string message = ""; private ElementReference emailButton, phoneButton;
+    private async Task Copy(string value, bool phone, MouseEventArgs e) { try { await JS.InvokeVoidAsync("nconnect.copy", value, phone ? phoneButton : emailButton); message = phone ? "Phone copied" : "Email copied"; } catch { message = "Copy unavailable. Select the contact text to copy."; } }
+}

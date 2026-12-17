@@ -19,7 +19,8 @@ public enum VacancyStatus
     Open = 1,
     OnHold = 2,
     Filled = 3,
-    Cancelled = 4
+    Cancelled = 4,
+    Closed = 5
 }
 
 public enum AvailabilityStatus
@@ -33,7 +34,8 @@ public enum AvailabilityStatus
 public enum AccountStatus
 {
     Active = 1,
-    Disabled = 2
+    Disabled = 2,
+    Pending = 3
 }
 
 public enum PostType

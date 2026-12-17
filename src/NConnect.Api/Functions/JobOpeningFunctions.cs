@@ -59,6 +59,7 @@ public class JobOpeningFunctions(NConnectDbContext db, JwtTokenService jwt)
 
         var body = await req.ReadFromJsonAsync<CreateJobOpeningRequest>();
         if (body is null) return req.CreateResponse(HttpStatusCode.BadRequest);
+        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(body, new System.ComponentModel.DataAnnotations.ValidationContext(body), new List<System.ComponentModel.DataAnnotations.ValidationResult>(), true)) return req.CreateResponse(HttpStatusCode.BadRequest);
 
         var job = new JobOpening
         {
@@ -93,6 +94,7 @@ public class JobOpeningFunctions(NConnectDbContext db, JwtTokenService jwt)
 
         var body = await req.ReadFromJsonAsync<UpdateJobOpeningRequest>();
         if (body is null) return req.CreateResponse(HttpStatusCode.BadRequest);
+        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(body, new System.ComponentModel.DataAnnotations.ValidationContext(body), new List<System.ComponentModel.DataAnnotations.ValidationResult>(), true)) return req.CreateResponse(HttpStatusCode.BadRequest);
 
         var job = await db.JobOpenings.FirstOrDefaultAsync(j => j.JobId == id);
         if (job is null) return req.CreateResponse(HttpStatusCode.NotFound);

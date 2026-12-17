@@ -1,60 +1,32 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject NConnect.Client.Services.AuthService Auth
+@inject NConnect.Client.Services.MediaClient Media
 @inject NavigationManager Nav
-
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
-    <div class="container">
-        <a class="navbar-brand fw-bold" href="/">
-            NConnect <span class="fw-normal text-info fs-6 d-none d-sm-inline">| Networked and Connected</span>
-        </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="mainNav">
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item"><a class="nav-link" href="/">Home / Feed</a></li>
-                <li class="nav-item"><a class="nav-link" href="/?type=job">Job Openings</a></li>
-                <li class="nav-item"><a class="nav-link" href="/?type=seeker">Looking for a Job</a></li>
-                @if (Auth.CurrentUser is not null)
-                {
-                    <li class="nav-item"><a class="nav-link" href="/profile">My Profile</a></li>
-                }
-            </ul>
-            <div class="d-flex align-items-center gap-2">
-                @if (Auth.CurrentUser is not null)
-                {
-                    <span class="text-light small me-2">Hi, @Auth.CurrentUser.FullName</span>
-                    <button class="btn btn-outline-light btn-sm" @onclick="Logout">Logout</button>
-                }
-                else
-                {
-                    <a class="btn btn-primary btn-sm" href="/login">Login / Join</a>
-                }
-            </div>
+@inject IJSRuntime JS
+<header class="app-header">
+    @if(Auth.CurrentUser is not null)
+    {
+        <div class="avatar-anchor"><button class="nc-avatar my-avatar" aria-label="Edit profile picture" aria-expanded="@photoEditor" @onclick="OpenPhoto">@if(photo is not null){<img src="@photo" alt=""/>}else{@ApplicantAvatar.Initials(Auth.CurrentUser.FullName)}<span class="camera-badge" aria-hidden="true">📷</span></button>
+        @if(photoEditor){<section class="photo-editor" role="dialog" aria-label="Edit profile picture"><div class="job-actions"><strong>Profile picture</strong><button class="nc-button" aria-label="Cancel photo changes" @onclick="CancelPhoto">✕</button></div><label class="photo-picker" title="Choose profile picture">@if(draftPhoto is not null){<img src="@draftPhoto" alt="Selected photo"/>}else{@ApplicantAvatar.Initials(Auth.CurrentUser.FullName)}<span class="camera-overlay">📷</span><InputFile id="photo-picker" OnChange="ChoosePhoto" accept="image/jpeg,image/png,image/webp" disabled="@saving"/></label><div class="job-actions"><button class="nc-button" disabled="@saving" @onclick="RemovePhoto">Remove</button><button class="nc-button primary" disabled="@(saving || Media.Profile?.UploadsEnabled != true)" @onclick="SavePhoto">@(saving ? "Saving…" : "Save")</button></div><small role="alert">@photoError</small></section>}
         </div>
-    </div>
-</nav>
-
-<main class="container py-4">
-    @Body
-</main>
-
-<footer class="text-center text-muted small py-4 border-top mt-5">
-    NConnect — People. Opportunities. Connections.
-</footer>
-
+    }
+    <a class="app-brand" href="/">NConnect</a>
+    @if(Auth.CurrentUser is not null){<a class="header-link" href="/profile">Profile</a>@if(Auth.CurrentUser.IsAdmin){<a class="header-link" href="/admin">Admin</a>}<button class="header-link" @onclick="Logout">Logout</button>}
+    else{<a class="header-link" href="/login">Login / Join</a>}
+</header>
+<main class="app-main">@Body</main>
 @code {
-    protected override void OnInitialized()
-    {
-        Auth.OnChange += StateHasChanged;
-    }
-
-    public void Dispose() => Auth.OnChange -= StateHasChanged;
-
-    private async Task Logout()
-    {
-        await Auth.LogoutAsync();
-        Nav.NavigateTo("/login");
-    }
+    private string? photo,draftPhoto;private string photoError="";private bool photoEditor,saving,removePhoto;private IBrowserFile? pending;
+    protected override async Task OnInitializedAsync(){Auth.OnChange+=AuthChanged;Media.Changed+=MediaChanged;if(Auth.CurrentUser is not null)await LoadPhoto();}
+    private void AuthChanged(){_=InvokeAsync(async()=>{photo=null;if(Auth.CurrentUser is not null)await LoadPhoto();StateHasChanged();});}
+    private void MediaChanged(){_=InvokeAsync(async()=>{photo=await Media.Photo(Media.Profile?.PhotoId);StateHasChanged();});}
+    private async Task LoadPhoto(){try{await Media.Refresh();photo=await Media.Photo(Media.Profile?.PhotoId);}catch(HttpRequestException){photoError="Unable to load profile.";}}
+    private void OpenPhoto(){photoEditor=!photoEditor;draftPhoto=photo;pending=null;removePhoto=false;photoError=Media.Profile?.UploadsEnabled==true?"":"Photo storage has not been configured yet.";}
+    private void CancelPhoto(){if(saving)return;photoEditor=false;pending=null;}
+    private async Task ChoosePhoto(InputFileChangeEventArgs e){try{pending=e.File;if(pending.Size>5*1024*1024||!new[]{"image/jpeg","image/png","image/webp"}.Contains(pending.ContentType))throw new InvalidOperationException("Choose a JPG, PNG or WebP up to 5 MB.");var image=await pending.RequestImageFileAsync("image/jpeg",256,256);await using var stream=image.OpenReadStream(204800);using var data=new MemoryStream();await stream.CopyToAsync(data);draftPhoto="data:image/jpeg;base64,"+Convert.ToBase64String(data.ToArray());removePhoto=false;photoError="";}catch(Exception ex) when(ex is JSException or InvalidOperationException or IOException){pending=null;photoError=ex.Message;}}
+    private void RemovePhoto(){pending=null;draftPhoto=null;removePhoto=true;}
+    private async Task SavePhoto(){saving=true;try{if(removePhoto)await Media.Remove("photo");else if(pending is not null)await Media.Upload("photo",pending);photoEditor=false;}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException or IOException){photoError=ex.Message;}finally{saving=false;}}
+    private async Task Logout(){await Auth.LogoutAsync();Nav.NavigateTo("/login");}
+    public void Dispose(){Auth.OnChange-=AuthChanged;Media.Changed-=MediaChanged;}
 }

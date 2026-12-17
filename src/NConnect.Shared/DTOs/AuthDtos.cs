@@ -33,16 +33,14 @@ public class RegisterRequest
     [Url, MaxLength(500)]
     public string? ResumeUrl { get; set; }
 
-    [Required]
-    public string InviteCode { get; set; } = string.Empty;
 }
 
 public class LoginRequest
 {
-    [Required, EmailAddress]
+    [Required, EmailAddress, MaxLength(200)]
     public string Email { get; set; } = string.Empty;
 
-    [Required]
+    [Required, MaxLength(100)]
     public string Password { get; set; } = string.Empty;
 }
 
@@ -53,4 +51,13 @@ public class AuthResponse
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public bool IsAdmin { get; set; }
+    public bool ApprovalRequired { get; set; }
+    public bool ProfileRequired { get; set; }
 }
+
+public record SignInConfiguration(bool OtpEnabled, bool LocalPasswordEnabled, string Environment);
+public record OtpStartRequest(string Email, string RedirectUri);
+public record OtpStartResponse(string AuthorizationUrl, string State);
+public record OtpCompleteRequest(string Code, string State);
+public record RegistrationPolicyDto(bool RequireAdminApproval, int Revision);
+public record RegistrationPolicyUpdate(bool RequireAdminApproval, int Revision, string Reason);

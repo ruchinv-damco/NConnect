@@ -16,6 +16,7 @@ builder.Services.AddScoped(sp => new HttpClient
     BaseAddress = new Uri(apiBaseAddress)
 });
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<MediaClient>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<AuthService>().InitializeAsync();

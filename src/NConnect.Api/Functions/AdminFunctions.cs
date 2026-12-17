@@ -64,23 +64,4 @@ public class AdminFunctions(NConnectDbContext db, JwtTokenService jwt)
         return res;
     }
 
-    [Function("UpdateUserStatus")]
-    public async Task<HttpResponseData> UpdateUserStatus(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "moderation/users/{id:guid}/status")] HttpRequestData req,
-        Guid id)
-    {
-        var claims = jwt.ValidateRequest(req);
-        if (claims is null) return req.CreateResponse(HttpStatusCode.Unauthorized);
-        if (!claims.IsAdmin) return req.CreateResponse(HttpStatusCode.Forbidden);
-
-        var body = await req.ReadFromJsonAsync<UpdateAccountStatusRequest>();
-        if (body is null) return req.CreateResponse(HttpStatusCode.BadRequest);
-
-        var user = await db.Users.FirstOrDefaultAsync(u => u.UserId == id);
-        if (user is null) return req.CreateResponse(HttpStatusCode.NotFound);
-
-        user.AccountStatus = body.Status;
-        await db.SaveChangesAsync();
-        return req.CreateResponse(HttpStatusCode.NoContent);
-    }
 }

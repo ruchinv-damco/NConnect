@@ -1,195 +1,117 @@
 @page "/"
-@using System.Net.Http.Json
-@using NConnect.Shared.DTOs
-@using NConnect.Shared.Enums
+@implements IAsyncDisposable
 @inject HttpClient Http
 @inject NConnect.Client.Services.AuthService Auth
-@inject NavigationManager Nav
-
-<PageTitle>NConnect — Feed</PageTitle>
-
+@inject NConnect.Client.Services.MediaClient Media
+<PageTitle>NConnect — Careers</PageTitle>
 @if (Auth.CurrentUser is null)
 {
-    <div class="card shadow-sm border-0 p-4 text-center my-4">
-        <h2 class="fw-bold">Welcome to NConnect</h2>
-        <p class="text-muted">Networked and Connected — People. Opportunities. Connections.</p>
-        <p>Sign in with your community account to view job openings and member profiles.</p>
-        <div>
-            <a href="/login" class="btn btn-primary px-4">Login or Register</a>
-        </div>
-    </div>
+    <section class="nc-card"><h2>Welcome to NConnect</h2><p>People. Opportunities. Connections.</p><a class="nc-button primary" href="/login">Login / Join</a></section>
 }
 else
 {
-    <div class="row g-3 mb-4">
-        <div class="col-md-6">
-            <a href="/post-job" class="btn btn-primary w-100 py-3 fw-semibold shadow-sm">
-                + Post a Job Opening
-                <div class="small fw-normal opacity-75">Hiring or know of a role?</div>
-            </a>
-        </div>
-        <div class="col-md-6">
-            <a href="/post-seeker" class="btn btn-success w-100 py-3 fw-semibold shadow-sm">
-                + Post That You Are Looking for a Job
-                <div class="small fw-normal opacity-75">Open to new opportunities?</div>
-            </a>
-        </div>
-    </div>
-
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-body">
-            <div class="row g-2">
-                <div class="col-md-5">
-                    <input class="form-control" placeholder="Search title, skill, company..." @bind="searchQuery" @bind:event="oninput" />
-                </div>
-                <div class="col-md-2">
-                    <select class="form-select" @bind="typeFilter">
-                        <option value="all">All Posts</option>
-                        <option value="job">Job Openings</option>
-                        <option value="seeker">Looking for a Job</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <select class="form-select" @bind="workFilter">
-                        <option value="">Any Work Mode</option>
-                        <option value="Remote">Remote</option>
-                        <option value="Hybrid">Hybrid</option>
-                        <option value="Office">Office</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <input class="form-control" placeholder="Location" @bind="locationFilter" />
-                </div>
-                <div class="col-md-1 d-grid">
-                    <button class="btn btn-dark" @onclick="LoadFeed" disabled="@isLoading">Go</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    @if (isLoading)
+    <div class="career-tabs" aria-label="Career workflows"><button aria-pressed="@(!hiring ? "true" : "false")" @onclick="() => Switch(false)">Find a job</button><button aria-pressed="@(hiring ? "true" : "false")" @onclick="() => Switch(true)">Hiring</button></div>
+    @if (hiring) { <div class="hiring-bar"><strong>My job postings</strong><a class="nc-button primary" href="/post-job">+ Post a job</a></div> }
+    else
     {
-        <div class="text-center py-5">
-            <div class="spinner-border text-primary" role="status"></div>
-            <div class="text-muted mt-2">Loading feed...</div>
-        </div>
+        <div class="search-bar"><input aria-label="Search jobs" placeholder="Search title, company, skill" value="@search" @oninput="SearchChanged"/><button class="nc-button" aria-expanded="@filters" @onclick="() => filters = !filters">Filters@(HasFilters ? " •" : "")</button></div>
+        @if (filters) { <div class="filter-panel"><label>Status<select @bind="status" @bind:after="Reload"><option value="">All jobs</option><option value="open">Open</option><option value="closed">Closed</option></select></label><label>Work mode<select @bind="work" @bind:after="Reload"><option value="">Any mode</option>@foreach(var v in Enum.GetValues<WorkArrangement>()){<option value="@v">@v</option>}</select></label><label>Location<input placeholder="City or region" value="@location" @oninput="LocationChanged"/></label></div> }
     }
-    else if (!string.IsNullOrEmpty(feedError))
+    @if (error.Length > 0) { <div class="nc-error" role="alert">@error <button class="nc-button" @onclick="Reload">Retry</button></div> }
+    @if (loading) { <small class="nc-muted" role="status">Loading jobs…</small> }
+    <div class="job-list">
+    @foreach (var job in jobs)
     {
-        <div class="alert alert-danger" role="alert">
-            <p class="mb-2">@feedError</p>
-            @if (requiresLogin)
+        <article class="nc-card" data-tone="@job.Color" @key="job.JobId">
+            <div class="job-heading"><h2>@job.JobTitle</h2>
+            @if(hiring){<fieldset class="status-radio" aria-label="Job status">
+                <label><input type="radio" name="@job.JobId" checked="@(job.Status == VacancyStatus.Open)" disabled="@busy.Contains(job.JobId)" @onchange="() => SetStatus(job, true)"/><span>Open</span></label>
+                <label><input type="radio" name="@job.JobId" checked="@(job.Status != VacancyStatus.Open)" disabled="@busy.Contains(job.JobId)" @onchange="() => SetStatus(job, false)"/><span>Closed</span></label>
+            </fieldset>}else{<span class="nc-badge @(job.Status != VacancyStatus.Open ? "closed" : "")">@(job.Status == VacancyStatus.Open ? "Open" : "Closed")</span>}
+            </div>
+            <p class="job-meta">@job.CompanyName · @job.Location · @job.WorkArrangement</p>
+            @if (!hiring)
             {
-                <a href="/login" class="btn btn-outline-danger btn-sm">Log in again</a>
+                <p class="job-description">@job.Description</p><small class="nc-muted">@job.RequiredSkills</small>
+                @if(!string.IsNullOrWhiteSpace(job.SalaryRange)){<small class="nc-muted">@job.SalaryRange · @job.ExperienceRequired</small>}
+                @if(!string.IsNullOrWhiteSpace(job.ApplicationInstructions)){<details><summary>Application details</summary><p>@job.ApplicationInstructions</p></details>}
+                <div class="recruiter-compact"><small class="nc-muted">Recruiter · @job.PostedByName</small><ContactDetails Email="@job.ContactEmail" Phone="@job.ContactNumber"/></div>
+                <PrivateNote Value="@job.Note" OnSave="v => SaveState(job, v, job.Color)"/>
+                <div class="job-actions">
+                    @if(job.UserId == Auth.CurrentUser.UserId){<span class="nc-muted">Your posting</span>}
+                    else if(job.Applied){<span class="nc-badge">Applied ✓</span><button class="nc-button" disabled="@busy.Contains(job.JobId)" @onclick="() => confirm = job.JobId">Cancel application</button>}
+                    else{<button class="nc-button primary" disabled="@(job.Status != VacancyStatus.Open || busy.Contains(job.JobId))" @onclick="() => confirm = job.JobId">@(job.Status == VacancyStatus.Open ? "Apply" : "Applications closed")</button>}
+                </div>
+                @if(confirm == job.JobId){<div class="confirm-box"><p>@(job.Applied ? "Cancel your application and remove yourself from the applicant list?" : "Share your profile, contact details and current resume with this recruiter?")</p><div class="job-actions"><button class="nc-button primary" disabled="@busy.Contains(job.JobId)" @onclick="() => Apply(job)">@(job.Applied ? "Yes, cancel application" : "Confirm application")</button><button class="nc-button" @onclick="() => confirm = null">Back</button></div></div>}
             }
             else
             {
-                <button class="btn btn-outline-danger btn-sm" @onclick="LoadFeed">Try again</button>
+                @if (applicants.TryGetValue(job.JobId, out var list))
+                {
+                    <div class="applicant-avatars" aria-label="Applicants">@foreach(var person in list){<ApplicantAvatar @key="person.UserId" Applicant="person" Selected="@(selected == (job.JobId, person.UserId))" Click="() => Select(job.JobId, person.UserId)"/>}</div>
+                    @if(list.Count == 0){<small class="nc-muted">No applications yet.</small>}
+                    @foreach(var person in list.Where(a => selected == (job.JobId, a.UserId)))
+                    {<div class="applicant-panel"><div class="applicant-heading"><div><strong>@person.FullName</strong><small class="nc-muted">@person.Headline</small></div>@if(person.ResumeId is Guid resume){<button class="nc-button" @onclick="() => Download(resume)">↓ Resume</button>}</div><ContactDetails Email="@person.Email" Phone="@person.Phone"/><PrivateNote Label="Applicant note" Value="person.Note" OnSave="v => SaveApplicant(job.JobId, person, v)"/></div>}
+                }
+                else {<small class="nc-muted">Loading applicants…</small>}
             }
-        </div>
+            <CardPalette Value="@job.Color" Changed="v => Color(job, v)"/>
+        </article>
     }
-    else if (items.Count == 0)
-    {
-        <div class="alert alert-info">No posts match your current filters.</div>
-    }
-    else
-    {
-        <div class="d-flex flex-column gap-3">
-            @foreach (var item in items)
-            {
-                var isJob = item.PostType == PostType.JobOpening;
-                <div class="card shadow-sm border-0 border-start border-4 @(isJob ? "border-primary" : "border-success")">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <div>
-                                <span class="badge @(isJob ? "bg-primary" : "bg-success") me-2">
-                                    @(isJob ? "JOB OPENING" : "LOOKING FOR A JOB")
-                                </span>
-                                <span class="badge bg-light text-dark border">@item.StatusLabel</span>
-                            </div>
-                            <small class="text-muted">@item.CreatedDate.ToLocalTime().ToString("dd MMM yyyy")</small>
-                        </div>
-
-                        <h5 class="card-title mb-1">
-                            @item.Title
-                            @if (!string.IsNullOrEmpty(item.Subtitle))
-                            {
-                                <span class="text-muted fw-normal fs-6"> — @item.Subtitle</span>
-                            }
-                        </h5>
-
-                        <div class="text-muted small mb-2">
-                            @item.Location &nbsp;|&nbsp; @item.WorkArrangement
-                        </div>
-
-                        <p class="card-text mb-2">@item.Summary</p>
-
-                        <div class="mb-3">
-                            @foreach (var skill in item.Skills.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                            {
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis me-1">@skill</span>
-                            }
-                        </div>
-
-                        <div class="d-flex justify-content-between align-items-center">
-                            <small class="text-muted">Posted by <strong>@item.PostedByName</strong></small>
-                            @if (!string.IsNullOrEmpty(item.ResumeUrl))
-                            {
-                                <a href="@item.ResumeUrl" target="_blank" class="btn btn-outline-success btn-sm">View Resume</a>
-                            }
-                        </div>
-                    </div>
-                </div>
-            }
-        </div>
-    }
+    </div>
+    @if(!loading && jobs.Count == 0 && error.Length == 0){<div class="nc-card">@(hiring ? "You haven’t posted any jobs yet." : "No matching jobs. Try another search or filter.")</div>}
+    @if(more){<button class="nc-button" disabled="@loading" @onclick="LoadMore">Load more jobs</button>}
+    <small class="nc-muted" role="status">@notice</small>
 }
-
 @code {
-    private List<FeedItemDto> items = [];
-    private bool isLoading;
-    private string? feedError;
-    private bool requiresLogin;
-    private string searchQuery = string.Empty;
-    private string typeFilter = "all";
-    private string workFilter = string.Empty;
-    private string locationFilter = string.Empty;
-
-    protected override async Task OnInitializedAsync()
+    [SupplyParameterFromQuery(Name="tab")] public string? InitialTab { get; set; }
+    private List<CareerJobDto> jobs = [];
+    private readonly Dictionary<Guid,List<ApplicantDto>> applicants = [];
+    private readonly HashSet<Guid> busy = [];
+    private bool hiring, filters, loading, more;
+    private string search = "", location = "", status = "", work = "", error = "", notice = "";
+    private Guid? confirm; private (Guid,Guid)? selected;
+    private CancellationTokenSource? searchCts; private readonly CancellationTokenSource lifetime = new();
+    private int generation; private Task? polling;
+    private bool HasFilters => status.Length + work.Length + location.Length > 0;
+    protected override async Task OnInitializedAsync() { if(Auth.CurrentUser is null) return; hiring=InitialTab=="hiring"; await Reload(); polling = Poll(); }
+    private async Task Switch(bool value) { if(hiring == value)return; hiring = value; confirm = null; selected = null; await Reload(); }
+    private async Task SearchChanged(ChangeEventArgs e){search = e.Value?.ToString() ?? ""; await Debounce();}
+    private async Task LocationChanged(ChangeEventArgs e){location = e.Value?.ToString() ?? ""; await Debounce();}
+    private async Task Debounce(){searchCts?.Cancel();searchCts?.Dispose();searchCts = new(); var token=searchCts.Token;try{await Task.Delay(300, token);await Reload();}catch(OperationCanceledException){}}
+    private async Task Reload(){await Load(false);}
+    private async Task LoadMore(){await Load(true);}
+    private async Task Load(bool append)
     {
-        if (Auth.CurrentUser is not null)
-            await LoadFeed();
+        var current = ++generation; loading=true; error=""; var isHiring=hiring;
+        try {
+            var url=$"api/careers/jobs?mine={isHiring.ToString().ToLowerInvariant()}&skip={(append?jobs.Count:0)}";
+            if(!isHiring)url+=$"&q={Uri.EscapeDataString(search)}&location={Uri.EscapeDataString(location)}&status={status}&work={work}";
+            var result=await Http.GetFromJsonAsync<List<CareerJobDto>>(url,lifetime.Token) ?? [];
+            if(current!=generation)return;
+            jobs=append?jobs.Concat(result).DistinctBy(j=>j.JobId).ToList():result;more=result.Count==30;
+            if(isHiring)await RefreshApplicants();
+        }catch(OperationCanceledException){}catch(Exception ex) when(ex is HttpRequestException or System.Text.Json.JsonException){if(current==generation)error="Unable to load jobs. Check your connection and retry.";}finally{if(current==generation)loading=false;}
     }
-
-    private async Task LoadFeed()
+    private async Task RefreshApplicants()
     {
-        if (isLoading) return;
-        isLoading = true;
-        feedError = null;
-        requiresLogin = false;
-        try
-        {
-            var url = $"api/feed?type={Uri.EscapeDataString(typeFilter)}&q={Uri.EscapeDataString(searchQuery)}&location={Uri.EscapeDataString(locationFilter)}&work={Uri.EscapeDataString(workFilter)}";
-            items = await Http.GetFromJsonAsync<List<FeedItemDto>>(url) ?? [];
-        }
-        catch (HttpRequestException ex)
-        {
-            requiresLogin = ex.StatusCode == System.Net.HttpStatusCode.Unauthorized;
-            feedError = requiresLogin
-                ? "Your session could not be verified. Please log in again."
-                : "Unable to load the feed. Check your connection and try again.";
-        }
-        catch (OperationCanceledException)
-        {
-            feedError = "Loading the feed timed out. Please try again.";
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            feedError = "The feed returned an unexpected response. Please try again.";
-        }
-        finally
-        {
-            isLoading = false;
-        }
+        foreach(var id in jobs.Select(j=>j.JobId).ToArray()) {var list=await Http.GetFromJsonAsync<List<ApplicantDto>>($"api/careers/jobs/{id}/applicants",lifetime.Token) ?? [];if(hiring)applicants[id]=list;}
     }
+    private async Task Poll(){using var timer=new PeriodicTimer(TimeSpan.FromSeconds(20));try{while(await timer.WaitForNextTickAsync(lifetime.Token)){if(hiring&&!loading)await InvokeAsync(async()=>{try{await RefreshApplicants();StateHasChanged();}catch(HttpRequestException){notice="Applicant refresh failed. Retrying shortly.";}});}}catch(OperationCanceledException){}}
+    private void Select(Guid job,Guid person){selected=selected==(job,person)?null:(job,person);}
+    private async Task Apply(CareerJobDto job)
+    {
+        if(!busy.Add(job.JobId))return;error="";
+        try{using var res=job.Applied?await Http.DeleteAsync($"api/careers/jobs/{job.JobId}/application"):await Http.PostAsync($"api/careers/jobs/{job.JobId}/application",null);
+            if(res.StatusCode==System.Net.HttpStatusCode.PreconditionFailed)throw new InvalidOperationException("Add a resume in Profile before applying.");
+            if(res.StatusCode==System.Net.HttpStatusCode.Conflict)throw new InvalidOperationException("This job is now closed. Refresh the jobs list.");
+            await NConnect.Client.Services.MediaClient.Check(res);job.Applied=!job.Applied;confirm=null;notice=job.Applied?"Application submitted.":"Application cancelled.";
+        }catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}finally{busy.Remove(job.JobId);}
+    }
+    private async Task SetStatus(CareerJobDto job,bool open){if(!busy.Add(job.JobId))return;try{using var res=await Http.PutAsJsonAsync($"api/careers/jobs/{job.JobId}/status",new JobStatusRequest(open));await NConnect.Client.Services.MediaClient.Check(res);job.Status=open?VacancyStatus.Open:VacancyStatus.Closed;}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}finally{busy.Remove(job.JobId);}}
+    private async Task SaveState(CareerJobDto job,string note,string color){using var res=await Http.PutAsJsonAsync($"api/careers/jobs/{job.JobId}/state",new JobStateRequest{Note=note,Color=color});await NConnect.Client.Services.MediaClient.Check(res);job.Note=note;job.Color=color;}
+    private async Task Color(CareerJobDto job,string color){try{await SaveState(job,job.Note,color);}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}}
+    private async Task SaveApplicant(Guid job,ApplicantDto person,string note){using var res=await Http.PutAsJsonAsync($"api/careers/jobs/{job}/applicants/{person.UserId}/note",new ApplicantNoteRequest{Note=note});await NConnect.Client.Services.MediaClient.Check(res);person.Note=note;}
+    private async Task Download(Guid id){try{await Media.Download(id);}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}}
+    public async ValueTask DisposeAsync(){lifetime.Cancel();searchCts?.Cancel();if(polling is not null)await polling;searchCts?.Dispose();lifetime.Dispose();}
 }

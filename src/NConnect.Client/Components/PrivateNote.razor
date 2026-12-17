@@ -1,0 +1,14 @@
+<details class="private-note" @ref="element">
+    <summary><strong>@Label</strong><span title="@Value">@(string.IsNullOrWhiteSpace(Value) ? "Add note ✎" : Value)</span></summary>
+    <textarea aria-label="Private note" maxlength="2000" rows="2" @bind="draft" placeholder="Private to you · thoughts or next steps…"></textarea>
+    <button class="nc-button" disabled="@saving" @onclick="Save">Save</button><small role="status">@error</small>
+</details>
+@code {
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string Label { get; set; } = "Private note";
+    [Parameter] public EventCallback<string> OnSave { get; set; }
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+    private string draft = "", last = "", error = ""; private bool saving; private ElementReference element;
+    protected override void OnParametersSet() { if (last != Value) draft = last = Value; }
+    private async Task Save() { saving = true; error = ""; try { await OnSave.InvokeAsync(draft); await JS.InvokeVoidAsync("nconnect.closeDetails", element); } catch { error = "Could not save. Retry."; } finally { saving = false; } }
+}

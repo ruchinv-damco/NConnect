@@ -8,7 +8,7 @@ using NConnect.Shared.DTOs;
 
 namespace NConnect.Api.Functions;
 
-public class ProfileFunctions(NConnectDbContext db, JwtTokenService jwt)
+public class ProfileFunctions(NConnectDbContext db, JwtTokenService jwt, NConnect.Api.Storage.B2Storage storage)
 {
     [Function("GetMyProfile")]
     public async Task<HttpResponseData> GetMyProfile(
@@ -33,6 +33,10 @@ public class ProfileFunctions(NConnectDbContext db, JwtTokenService jwt)
             TotalExperienceYears = user.TotalExperienceYears,
             Skills = user.Skills,
             ResumeUrl = user.ResumeUrl,
+            ResumeId = user.ResumeId,
+            PhotoId = user.PhotoId,
+            UploadsEnabled = storage.Enabled,
+            AvailabilityStatus = user.AvailabilityStatus,
             CreatedDate = user.CreatedDate
         });
         return res;
@@ -47,6 +51,9 @@ public class ProfileFunctions(NConnectDbContext db, JwtTokenService jwt)
 
         var body = await req.ReadFromJsonAsync<UpdateProfileRequest>();
         if (body is null) return req.CreateResponse(HttpStatusCode.BadRequest);
+        var validation = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(body, new System.ComponentModel.DataAnnotations.ValidationContext(body), validation, true))
+            return req.CreateResponse(HttpStatusCode.BadRequest);
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.UserId == claims.UserId);
         if (user is null) return req.CreateResponse(HttpStatusCode.NotFound);
@@ -58,9 +65,12 @@ public class ProfileFunctions(NConnectDbContext db, JwtTokenService jwt)
         user.ProfessionalHeadline = body.ProfessionalHeadline.Trim();
         user.TotalExperienceYears = body.TotalExperienceYears;
         user.Skills = body.Skills.Trim();
-        user.ResumeUrl = body.ResumeUrl?.Trim();
+        if (!Enum.IsDefined(body.AvailabilityStatus)) return req.CreateResponse(HttpStatusCode.BadRequest);
+        user.AvailabilityStatus = body.AvailabilityStatus;
+        user.Revision++;
 
-        await db.SaveChangesAsync();
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException) { return req.CreateResponse(HttpStatusCode.Conflict); }
         return req.CreateResponse(HttpStatusCode.NoContent);
     }
 }

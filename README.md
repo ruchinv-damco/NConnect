@@ -43,7 +43,7 @@ Set-Location src/NConnect.Api
 func start --port 7071
 ```
 
-Wait for the host to list `Register` at `http://localhost:7071/api/auth/register`.
+Wait for the API to respond at http://localhost:7071/api/auth/config.
 
 If `func` is not on PATH, Visual Studio's installation can be invoked directly. On the machine used to verify this setup:
 
@@ -59,7 +59,7 @@ Terminal 2, from the repository root:
 dotnet run --project src/NConnect.Client --launch-profile NConnect.Client
 ```
 
-Open **https://localhost:52594/login**, choose **Join Community**, and submit the form. The default development invite code is `NCONNECT-2026`. Successful signup creates a database record and opens the feed. Stop each process with Ctrl+C. The HTTP alternative is `http://localhost:52595/login`; HTTPS was used for the successful browser test because debug-symbol downloads failed over HTTP on the test machine.
+Open **https://localhost:52594/login**. Use Local test sign-in for seeded users or configure [email verification](docs-administration.md).
 
 The Development frontend configuration points to `http://localhost:7071/`, including the trailing slash. If you change the API port, also update `src/NConnect.Client/wwwroot/appsettings.Development.json`. If you change the frontend port, update the allowed origins in the API's `local.settings.json`, then restart both processes. CORS allows the two explicit local frontend origins only.
 
@@ -83,17 +83,25 @@ Use PowerShell 7 from the repository root:
 
 ```powershell
 ./scripts/Seed-DemoData.ps1 -Target Local
-./scripts/Seed-DemoData.ps1 -Target Azure
+
 ```
 
 `-Target Local` now sets up the local database and services before seeding. It creates `local.settings.json` from the example if missing, starts the configured Windows LocalDB instance (creating the instance if needed), installs EF Core 8 tooling into the ignored `.local/tools/` directory if necessary, builds the API when it is not running, and applies the existing migrations. A missing database is created; existing data is preserved. It then starts the API, Azurite if configured and not already running, and the frontend as hidden background processes, or reuses the existing services. The command prints the API and frontend addresses. Windows, PowerShell 7, .NET SDKs/runtimes, SQL Server LocalDB, Functions Core Tools v4, and Azurite/Node.js must be installed. Initial tool installation and builds need NuGet access.
 
-The script seeds five regular users, six `[Demo]` job openings, and four `[Demo]` seeker posts through the API. Credentials are documented in `TEST-USERS.txt`; the temporary moderation account with an unknown password is not recreated. The five known accounts also exist on Azure. `-Target Azure` only seeds through the Azure API; it does not run migrations or start local services.
+The script seeds five local users, six demo jobs and four seeker posts. It accepts loopback addresses only.
 
 Repeated sequential runs reuse users and skip matching posts (owner, type, title, and company for jobs). Existing content and passwords are never changed. A password mismatch, existing duplicates, or a potentially truncated duplicate lookup stops the script. Run only one seed process at a time; the API does not enforce post uniqueness across concurrent requests. A timeout can be followed by another run, which checks for a saved record before creating it again.
 
-Use `-InviteCode` if the configured invite code differs, or `-ApiBaseUrl 'http://localhost:7072/api/'` for another local API port (also adjust the frontend's Development API address as described above). Local automatic setup accepts only loopback HTTP API URLs and LocalDB connection strings; a conflicting process connection-string override stops setup. Azure URLs must use HTTPS. Tokens are never printed. Neither mode drops databases, deploys code, or copies local database files to Azure.
+For another local port, use -ApiBaseUrl and set the frontend development API address accordingly.
 
 Service logs, launcher PID files, and EF tools are under `.local/`, which Git ignores. The processes remain running after seeding; rerunning the command reuses them. To stop a service, use Task Manager to end the recorded launcher and its child processes, or use `taskkill /PID <launcher-pid> /T` from a terminal. Stop the local API before rebuilding changed API code; rerun the command afterward. API startup failures point to `.local/api.stderr.log` and `.local/api.stdout.log`; frontend logs use the `frontend` prefix. Functions Core Tools is found on PATH or in Visual Studio's per-user v4 installation. The previous test machine's temporary Azurite/Node folders are used as a fallback if they still exist; otherwise install Azurite/Node.js normally. If HTTPS is not trusted, use the printed HTTP URL or configure your development certificate.
 
 Local `.bak` backups belong in `local-backups/`, which Git ignores. If the local database has been removed, run the local seed command to recreate it, or restore a backup using SQL Server tools. Neither backup files nor SQL data files should be committed.
+
+## Careers and private uploads
+
+The mobile careers screen contains Find a job and Hiring for every signed-in user. Hiring is restricted to the owner’s jobs. See [Backblaze setup and free-use limits](docs-backblaze.md) for private file storage, configuration, and the additive database migration. No release or deployment is part of these changes.
+
+## Registration and administration
+
+See [registration rules and admin setup](docs-administration.md) for Microsoft-hosted email OTP, optional approval, and environment separation.

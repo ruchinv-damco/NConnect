@@ -1,0 +1,12 @@
+@inject NConnect.Client.Services.MediaClient Media
+<button class="nc-avatar" title="@Applicant.FullName" aria-label="@($"{Applicant.FullName}: resume and notes")" aria-expanded="@(Selected ? "true" : "false")" @onclick="Click">
+    @if (photo is not null) { <img src="@photo" alt="" /> } else { @Initials(Applicant.FullName) }
+</button>
+@code {
+    [Parameter, EditorRequired] public ApplicantDto Applicant { get; set; } = default!;
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public EventCallback Click { get; set; }
+    private string? photo; private Guid? loaded;
+    protected override async Task OnParametersSetAsync() { if (loaded != Applicant.PhotoId) { loaded = Applicant.PhotoId; photo = await Media.Photo(loaded); } }
+    public static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(s => s[0]));
+}

@@ -1,70 +1,28 @@
 @page "/profile"
-@using System.Net.Http.Json
-@using NConnect.Shared.DTOs
 @inject HttpClient Http
-
+@inject NConnect.Client.Services.MediaClient Media
 <PageTitle>My Profile — NConnect</PageTitle>
-
-<div class="row justify-content-center">
-    <div class="col-lg-8">
-        <div class="card shadow-sm border-0 p-4">
-            <h3 class="mb-3">My Profile</h3>
-            @if (saved)
-            {
-                <div class="alert alert-success">Profile updated!</div>
-            }
-            @if (model is not null)
-            {
-                <EditForm Model="model" OnValidSubmit="Save">
-                    <DataAnnotationsValidator />
-                    <ValidationSummary />
-                    <div class="row g-3">
-                        <div class="col-md-6"><label class="form-label">Full Name</label><InputText class="form-control" @bind-Value="model.FullName" /></div>
-                        <div class="col-md-6"><label class="form-label">Location</label><InputText class="form-control" @bind-Value="model.Location" /></div>
-                        <div class="col-md-8"><label class="form-label">Professional Headline</label><InputText class="form-control" @bind-Value="model.ProfessionalHeadline" /></div>
-                        <div class="col-md-4"><label class="form-label">Experience (Years)</label><InputNumber class="form-control" @bind-Value="model.TotalExperienceYears" /></div>
-                        <div class="col-12"><label class="form-label">Skills</label><InputText class="form-control" @bind-Value="model.Skills" /></div>
-                        <div class="col-md-6"><label class="form-label">Contact Number (optional)</label><InputText class="form-control" @bind-Value="model.ContactNumber" /></div>
-                        <div class="col-md-6"><label class="form-label">Resume URL (optional)</label><InputText class="form-control" @bind-Value="model.ResumeUrl" /></div>
-                        <div class="col-12 form-check ms-2">
-                            <InputCheckbox class="form-check-input" @bind-Value="model.ShowContactInPosts" id="showContact" />
-                            <label class="form-check-label" for="showContact">Show my contact number on my posts</label>
-                        </div>
-                    </div>
-                    <button class="btn btn-primary mt-3" type="submit">Save Profile</button>
-                </EditForm>
-            }
-        </div>
-    </div>
-</div>
-
-@code {
-    private UpdateProfileRequest? model;
-    private bool saved;
-
-    protected override async Task OnInitializedAsync()
-    {
-        var profile = await Http.GetFromJsonAsync<UserProfileDto>("api/profile/me");
-        if (profile is not null)
-        {
-            model = new UpdateProfileRequest
-            {
-                FullName = profile.FullName,
-                ContactNumber = profile.ContactNumber,
-                ShowContactInPosts = profile.ShowContactInPosts,
-                Location = profile.Location,
-                ProfessionalHeadline = profile.ProfessionalHeadline,
-                TotalExperienceYears = profile.TotalExperienceYears,
-                Skills = profile.Skills,
-                ResumeUrl = profile.ResumeUrl
-            };
-        }
-    }
-
-    private async Task Save()
-    {
-        saved = false;
-        var res = await Http.PutAsJsonAsync("api/profile/me", model);
-        saved = res.IsSuccessStatusCode;
-    }
+<section class="nc-card profile-form">
+<h2>My profile</h2>
+@if(error.Length>0){<p class="nc-error" role="alert">@error</p>}
+@if(model is not null){<EditForm Model="model" OnValidSubmit="Save"><DataAnnotationsValidator/><ValidationSummary/>
+<label>Full name<InputText @bind-Value="model.FullName"/></label>
+<label>Job-search availability<InputSelect @bind-Value="model.AvailabilityStatus"><option value="@AvailabilityStatus.ActivelyLooking">Actively looking</option><option value="@AvailabilityStatus.Interviewing">Interviewing</option><option value="@AvailabilityStatus.OfferReceived">Considering offers</option><option value="@AvailabilityStatus.NotLooking">Not looking</option></InputSelect></label>
+<label>Professional headline<InputText @bind-Value="model.ProfessionalHeadline"/></label>
+<div class="filter-panel"><label>Location<InputText @bind-Value="model.Location"/></label><label>Experience (years)<InputNumber @bind-Value="model.TotalExperienceYears"/></label></div>
+<label>Skills<InputText @bind-Value="model.Skills"/></label>
+<label>Phone<InputText @bind-Value="model.ContactNumber"/></label>
+<label class="check-label"><InputCheckbox @bind-Value="model.ShowContactInPosts"/> Show phone on my job postings</label>
+<div class="resume-row"><label class="nc-button file-button">Update resume<InputFile OnChange="UploadResume" accept="application/pdf,.pdf" disabled="@(saving || Media.Profile?.UploadsEnabled != true)"/></label><button type="button" class="nc-button" @onclick="RemoveResume" disabled="@(saving || Media.Profile?.ResumeId is null)">Remove resume</button></div>
+@if(Media.Profile?.UploadsEnabled!=true){<small class="nc-muted">File storage has not been configured by the administrator.</small>}
+<button class="nc-button primary" disabled="@saving" type="submit">Save profile</button>
+</EditForm>}
+<small role="status">@notice</small>
+</section>
+@code{
+    private UpdateProfileRequest? model;private bool saving;private string error="",notice="";
+    protected override async Task OnInitializedAsync(){try{await Media.Refresh();var p=Media.Profile;if(p is not null)model=new(){FullName=p.FullName,Location=p.Location,ProfessionalHeadline=p.ProfessionalHeadline,TotalExperienceYears=p.TotalExperienceYears,Skills=p.Skills,ContactNumber=p.ContactNumber,ShowContactInPosts=p.ShowContactInPosts,AvailabilityStatus=p.AvailabilityStatus};}catch(HttpRequestException){error="Unable to load profile. Please log in and retry.";}}
+    private async Task Save(){saving=true;error="";try{using var res=await Http.PutAsJsonAsync("api/profile/me",model);await NConnect.Client.Services.MediaClient.Check(res);await Media.Refresh();notice="Profile saved.";}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}finally{saving=false;}}
+    private async Task UploadResume(InputFileChangeEventArgs e){saving=true;error="";try{await Media.Upload("resume",e.File);notice="Resume updated.";}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException or IOException){error=ex.Message;}finally{saving=false;}}
+    private async Task RemoveResume(){saving=true;error="";try{await Media.Remove("resume");notice="Profile resume removed. Submitted applications keep their original resume.";}catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException){error=ex.Message;}finally{saving=false;}}
 }

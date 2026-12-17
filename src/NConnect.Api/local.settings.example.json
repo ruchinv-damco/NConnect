@@ -2,8 +2,14 @@
   "IsEncrypted": false,
   "Values": {
     "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "B2__KeyId": "",
+    "B2__ApplicationKey": "",
+    "B2__BucketId": "",
+    "B2__FreeCapsConfirmed": "false",
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
-    "ConnectionStrings__DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=NConnectDb;Trusted_Connection=True;"
+    "ConnectionStrings__DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=NConnectDb;Trusted_Connection=True;",
+    "App__Environment": "Development",
+    "B2__Environment": "Development"
   },
   "Host": {
     "LocalHttpPort": 7071,

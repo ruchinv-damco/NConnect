@@ -4,30 +4,22 @@
 Sets up local development services and creates fictional NConnect users and posts.
 .EXAMPLE
 ./scripts/Seed-DemoData.ps1 -Target Local
-.EXAMPLE
-./scripts/Seed-DemoData.ps1 -Target Azure
 .NOTES
 Run one seed process at a time. Existing accounts and posts are never updated.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Local', 'Azure')]
+    [ValidateSet('Local')]
     [string] $Target,
-    [uri] $ApiBaseUrl,
-    [string] $InviteCode = 'NCONNECT-2026'
+    [uri] $ApiBaseUrl
 )
 
+throw 'Password-based demo seeding is retired. Use verified email OTP accounts for local testing.'
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-if (!$ApiBaseUrl) {
-    $ApiBaseUrl = if ($Target -eq 'Local') { 'http://localhost:7071/api/' }
-        else { 'https://black-forest-09f209c00.3.azurestaticapps.net/api/' }
-}
-if (($Target -eq 'Local' -and !$ApiBaseUrl.IsLoopback) -or
-    ($Target -eq 'Azure' -and ($ApiBaseUrl.Scheme -ne 'https' -or $ApiBaseUrl.IsLoopback))) {
-    throw 'Local requires a loopback API URL; Azure requires a remote HTTPS API URL.'
-}
+if (!$ApiBaseUrl) { $ApiBaseUrl = "http://localhost:7071/api/" }
+if (!$ApiBaseUrl.IsLoopback) { throw "Demo data requires LocalDB and a loopback API." }
 $api = $ApiBaseUrl.AbsoluteUri.TrimEnd('/')
 $localSetup = $null
 if ($Target -eq 'Local') {
@@ -77,10 +69,10 @@ foreach ($user in $users) {
     $credentials = @{ email=$user.Email; password=$user.Password }
     $login = Invoke-DemoApi -Method POST -Path 'auth/login' -Body $credentials
     if ($login.Status -eq 401) {
-        $registration = Invoke-DemoApi -Method POST -Path 'auth/register' -Body @{
+        $registration = Invoke-DemoApi -Method POST -Path 'fixtures/user' -Body @{
             fullName=$user.Name; email=$user.Email; password=$user.Password;
             location=$user.Location; professionalHeadline=$user.Headline;
-            totalExperienceYears=5; skills=$user.Skills; inviteCode=$InviteCode
+            totalExperienceYears=5; skills=$user.Skills
         }
         if ($registration.Status -eq 409) {
             throw "Account $($user.Email) exists with different credentials. No password was changed."

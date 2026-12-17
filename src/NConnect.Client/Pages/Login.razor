@@ -1,112 +1,91 @@
 @page "/login"
-@using NConnect.Shared.DTOs
+@page "/auth/callback"
 @inject NConnect.Client.Services.AuthService Auth
 @inject NavigationManager Nav
+@inject HttpClient Http
+@inject IJSRuntime JS
 
-<PageTitle>NConnect — Login / Join</PageTitle>
+<PageTitle>Sign in · NConnect</PageTitle>
+<section class="nc-card profile-form mx-auto" style="max-width:26rem">
+    <h1 class="h5">Sign in or join</h1>
+    @if (busy) { <p role="status">Please wait…</p> }
+    @if (message.Length>0) { <p role="alert">@message</p> }
+    @if (settings is not null)
+    {
+        @if (settings.Environment!="Production") { <small class="nc-badge">@settings.Environment</small> }
+        @if (settings.OtpEnabled)
+        {
+            <p>Verify your email with a one-time code on Microsoft’s sign-in page.</p>
+            <form @onsubmit="Start" @onsubmit:preventDefault>
+                <label>Email address<input type="email" required maxlength="200" autocomplete="email" @bind="email"/></label>
+                <button class="nc-button primary" disabled="@busy">Continue with email</button>
+            </form>
+        }
+        else { <p>Email verification is unavailable in this environment.</p> }
 
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white">
-                <ul class="nav nav-tabs card-header-tabs">
-                    <li class="nav-item">
-                        <button class="nav-link @(isRegister ? "" : "active")" @onclick="() => isRegister = false">Login</button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link @(isRegister ? "active" : "")" @onclick="() => isRegister = true">Join Community</button>
-                    </li>
-                </ul>
-            </div>
-            <div class="card-body p-4">
-                @if (!isRegister && !string.IsNullOrEmpty(error))
-                {
-                    <div class="alert alert-danger">@error</div>
-                }
-
-                @if (!isRegister)
-                {
-                    <EditForm Model="loginModel" OnValidSubmit="HandleLogin">
-                        <DataAnnotationsValidator />
-                        <div class="mb-3">
-                            <label class="form-label">Email</label>
-                            <InputText class="form-control" @bind-Value="loginModel.Email" />
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Password</label>
-                            <InputText type="password" class="form-control" @bind-Value="loginModel.Password" />
-                        </div>
-                        <button class="btn btn-primary w-100" type="submit" disabled="@busy">Login</button>
-                    </EditForm>
-                }
-                else
-                {
-                    <EditForm Model="regModel" OnValidSubmit="HandleRegister" OnInvalidSubmit="() => error = null">
-                        <DataAnnotationsValidator />
-                        <div class="mb-2"><label class="form-label">Full Name</label><InputText class="form-control" @bind-Value="regModel.FullName" /></div>
-                        <div class="mb-2"><label class="form-label">Email</label><InputText class="form-control" @bind-Value="regModel.Email" /></div>
-                        <div class="mb-2"><label class="form-label">Password (min 8 chars)</label><InputText type="password" class="form-control" @bind-Value="regModel.Password" /></div>
-                        <div class="mb-2"><label class="form-label">Current Location</label><InputText class="form-control" @bind-Value="regModel.Location" /></div>
-                        <div class="mb-2"><label class="form-label">Professional Headline</label><InputText class="form-control" @bind-Value="regModel.ProfessionalHeadline" /></div>
-                        <div class="mb-2"><label class="form-label">Total Experience (Years)</label><InputNumber class="form-control" @bind-Value="regModel.TotalExperienceYears" /></div>
-                        <div class="mb-2"><label class="form-label">Technical Skills (comma-separated)</label><InputText class="form-control" @bind-Value="regModel.Skills" /></div>
-                        <div class="mb-3"><label class="form-label">Community Invite Code</label><InputText class="form-control" @bind-Value="regModel.InviteCode" /></div>
-                        <div aria-live="polite">
-                            <ValidationSummary />
-                            @if (!string.IsNullOrEmpty(error))
-                            {
-                                <div class="alert alert-danger" role="alert">@error</div>
-                            }
-                        </div>
-                        <button class="btn btn-success w-100" type="submit" disabled="@busy">@(busy ? "Creating account…" : "Create Account")</button>
-                    </EditForm>
-                }
-            </div>
-        </div>
-    </div>
-</div>
+    }
+</section>
 
 @code {
-    private bool isRegister;
+    private SignInConfiguration? settings;
+    private string email="";
+    private string message="";
     private bool busy;
-    private string? error;
-    private LoginRequest loginModel = new();
-    private RegisterRequest regModel = new();
+    private const string StateKey="nconnect.otp";
+    [SupplyParameterFromQuery(Name="code")] public string? Code { get;set; }
+    [SupplyParameterFromQuery(Name="state")] public string? State { get;set; }
 
-    private async Task HandleLogin()
+    protected override async Task OnInitializedAsync()
     {
-        busy = true; error = null;
-        var (ok, err) = await Auth.LoginAsync(loginModel);
-        busy = false;
-        if (ok) Nav.NavigateTo("/");
-        else error = err;
+        await Run(async () => {
+            if (new Uri(Nav.Uri).AbsolutePath=="/auth/callback")
+            {
+                var code=Code;
+                var state=State;
+                await JS.InvokeVoidAsync("history.replaceState",null,"","/login");
+                var saved=await JS.InvokeAsync<string?>("sessionStorage.getItem",StateKey);
+                await JS.InvokeVoidAsync("sessionStorage.removeItem",StateKey);
+                message="Verification was cancelled or expired. Please try again.";
+                if(!string.IsNullOrEmpty(code) && !string.IsNullOrEmpty(saved) && saved==state)
+                {
+                    using var response=await Http.PostAsJsonAsync("api/auth/otp/complete",new OtpCompleteRequest(code,saved));
+                    if(response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<AuthResponse>() is {} auth)
+                    {
+                        if(auth.ApprovalRequired) message="Email verified. Your account is awaiting administrator approval.";
+                        else if(auth.Token.Length>0)
+                        {
+                            await Auth.SetSessionAsync(auth);
+                            Nav.NavigateTo(auth.ProfileRequired ? "/profile" : "/",replace:true);
+                            return;
+                        }
+                    }
+                    else if(response.StatusCode==System.Net.HttpStatusCode.Forbidden) message="Account access is restricted. Contact the administrator.";
+                }
+            }
+            settings=await Http.GetFromJsonAsync<SignInConfiguration>("api/auth/config");
+        });
     }
 
-    private async Task HandleRegister()
+    private Task Start()=>Run(async ()=>{
+        var callback=Nav.ToAbsoluteUri("auth/callback").AbsoluteUri;
+        using var response=await Http.PostAsJsonAsync("api/auth/otp/start",new OtpStartRequest(email,callback));
+        if((int)response.StatusCode==429) { message="Too many attempts. Try again in 15 minutes."; return; }
+        response.EnsureSuccessStatusCode();
+        var start=(await response.Content.ReadFromJsonAsync<OtpStartResponse>())!;
+        await JS.InvokeVoidAsync("sessionStorage.setItem",StateKey,start.State);
+        Nav.NavigateTo(start.AuthorizationUrl,forceLoad:true);
+    });
+
+
+
+    private async Task Run(Func<Task> action)
     {
-        if (busy) return;
-        busy = true; error = null;
-        try
-        {
-            var (ok, err) = await Auth.RegisterAsync(regModel);
-            if (ok) Nav.NavigateTo("/");
-            else error = string.IsNullOrWhiteSpace(err) ? "Unable to create your account. Please try again." : err;
-        }
-        catch (HttpRequestException)
-        {
-            error = "Unable to reach the server. Check your connection and try again.";
-        }
-        catch (OperationCanceledException)
-        {
-            error = "The request timed out. Please try again. If your account was created, you can log in.";
-        }
-        catch (Exception)
-        {
-            error = "We couldn't complete registration. Please try logging in, or try again later.";
-        }
-        finally
-        {
-            busy = false;
-        }
+        if(busy) return;
+        busy=true;
+        message="";
+        try { await action(); }
+        catch(Exception ex) when(ex is HttpRequestException or JSException or TaskCanceledException or System.Text.Json.JsonException)
+        { message="Couldn’t complete sign-in. Reload and try again."; }
+        finally { busy=false; }
     }
 }

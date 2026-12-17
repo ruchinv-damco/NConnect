@@ -1,0 +1,8 @@
+<div class="palette" aria-label="Personal card color">
+@foreach (var color in Colors) { <button aria-label="@($"{color} card color")" title="@color" aria-pressed="@(Value == color ? "true" : "false")" @onclick="() => Changed.InvokeAsync(color)"><span data-tone="@color"></span></button> }
+</div>
+@code {
+    public static readonly string[] Colors = ["default", "blue", "cyan", "teal", "mint", "lime", "yellow", "peach", "orange", "rose", "lavender", "slate"];
+    [Parameter] public string Value { get; set; } = "default";
+    [Parameter] public EventCallback<string> Changed { get; set; }
+}
