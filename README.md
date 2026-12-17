@@ -25,78 +25,49 @@ dotnet ef database update
 
 The example uses Windows LocalDB and database `NConnectDb`. For another local SQL Server, edit `Values.ConnectionStrings__DefaultConnection` in `src/NConnect.Api/local.settings.json` before running the database update. EF tooling must run from the API directory so it can read that file. The update applies the existing migrations to the configured database. Local settings are ignored by Git and excluded from publication; do not put secrets in frontend configuration.
 
-## Start both projects
+## Local startup and Visual Studio
 
-Start Azurite first (VS Code **Azurite: Start**, or `azurite` from a separate terminal). Although the HTTP triggers work without storage, the tested Functions host reports unhealthy storage without a running emulator. The example uses `AzureWebJobsStorage=UseDevelopmentStorage=true`. See [Microsoft's local settings reference](https://learn.microsoft.com/azure/azure-functions/functions-develop-local).
-
-On the test machine, Node and Azurite were installed in temporary folders without changing global tools. To restart that emulator while these folders still exist:
+Run these commands in PowerShell 7 from the repository root under your normal Windows account (the encrypted test storage key belongs to that account).
 
 ```powershell
-$env:PATH = "$env:TEMP/nconnect-node/node-v22.24.0-win-x64;$env:PATH"
-& "$env:TEMP/nconnect-azurite/node_modules/.bin/azurite.cmd" --silent --location "$env:TEMP/nconnect-azurite-data"
+./scripts/Start-Local.ps1
 ```
 
-Terminal 1, from the repository root:
+This starts the existing LocalDB instance, Azurite, the Development API on port 7071, and the Debug frontend at **https://localhost:52594/login**. Sign in with email OTP. Password sign-in and password-based demo seeding are retired. The launcher neither seeds data nor runs migrations. The configured local database, test storage bucket, and production data are preserved.
+
+Healthy services are reused. The launcher checks Development OTP configuration and required app WebAssembly files. If files are stale after a rebuild, restart the local services:
 
 ```powershell
-Set-Location src/NConnect.Api
-func start --port 7071
+./scripts/Start-Local.ps1 -Restart
 ```
 
-Wait for the API to respond at http://localhost:7071/api/auth/config.
-
-If `func` is not on PATH, Visual Studio's installation can be invoked directly. On the machine used to verify this setup:
+Before using Visual Studio:
 
 ```powershell
-& "$env:LOCALAPPDATA/AzureFunctionsTools/Releases/4.134.0/cli_x64/func.exe" start --port 7071
+./scripts/Start-Local.ps1 -Mode VisualStudio
 ```
 
-The version directory can differ on other machines. If newer Core Tools recommends `dotnet run` for isolated projects, put its CLI directory on the current terminal's PATH before using that command.
-
-Terminal 2, from the repository root:
+This stops the NConnect frontend, keeps dependencies/API running, and leaves ports 52594/52595 available. In Solution Explorer, right-click **NConnect.Client → Set as Startup Project**, select the **NConnect.Client** launch profile, then press **F5**. Use a single startup project; do not start another API on port 7071. Stop Visual Studio debugging before switching back to background local mode. If API code changed, stop debugging and use `-Mode VisualStudio -Restart` to rebuild the API first.
 
 ```powershell
-dotnet run --project src/NConnect.Client --launch-profile NConnect.Client
+./scripts/Stop-Local.ps1                 # API, frontend, and our managed emulator
+./scripts/Stop-Local.ps1 -Scope Frontend # Leave API and emulator running
 ```
 
-Open **https://localhost:52594/login**. Use Local test sign-in for seeded users or configure [email verification](docs-administration.md).
+Stop commands verify process ownership and refuse to stop an unknown application using these ports. The database is not stopped or deleted. A separately started emulator is left running. Service logs are `.local/local-<service>.stdout.log` and `.stderr.log`; these files and local credentials are ignored by Git. The B2 test key is decrypted only into the API runner environment, never written into launcher configuration.
 
-The Development frontend configuration points to `http://localhost:7071/`, including the trailing slash. If you change the API port, also update `src/NConnect.Client/wwwroot/appsettings.Development.json`. If you change the frontend port, update the allowed origins in the API's `local.settings.json`, then restart both processes. CORS allows the two explicit local frontend origins only.
+Prerequisites: Windows, PowerShell 7, .NET SDK 8 and 10, SQL Server LocalDB, Functions Core Tools v4, Node.js, and Azurite. Existing temporary Node/Azurite installations on this machine are supported. New machines need local API settings and a configured test identity application; the launcher refuses remote database targets or production settings. To configure storage, follow the Backblaze guide below; never copy production keys into local settings.
 
-## Troubleshooting
+Troubleshooting:
 
-- **405 from port 52595:** restart the frontend using the Development launch profile and reload the page. In browser Network tools, registration should POST to port **7071**, not **52595**.
-- **Unable to reach the server:** ensure the Functions host is running and check its startup output and CORS configuration.
-- **Server error:** inspect Terminal 1 for the exception. Confirm SQL Server is running, the connection string targets your local database, and migrations have been applied.
-- **Storage startup error:** start Azurite before the Functions host.
-- **NuGet configuration permission errors in an agent sandbox:** run the local build from your normal user terminal; do not change filesystem permissions. The complete solution build passed outside the restricted sandbox.
-- **EF tooling unavailable:** the verification installed it without changing global tools: `dotnet tool install dotnet-ef --version 8.0.* --tool-path "$env:TEMP/nconnect-tools"`. From the API directory, run `& "$env:TEMP/nconnect-tools/dotnet-ef.exe" database update`.
-- **HTTPS certificate error:** use the HTTP frontend URL above, or configure a trusted development certificate with `dotnet dev-certs https --trust`.
+- **Address already in use:** stop debugging, then run Visual Studio mode before F5. If the owner is another application, stop it through that application; the launcher will report the port conflict.
+- **Loading NConnect indefinitely / missing WebAssembly file:** restart with `-Restart`, then reload the browser. Do not rebuild over a running background frontend.
+- **API build changed:** stop local services before building, then start again. Existing services are reused until explicitly restarted.
+- **Storage unhealthy:** inspect the Azurite logs and ports 10000–10002. All three ports must be available or already served by your emulator.
+- **HTTPS certificate warning:** trust the development certificate yourself using `dotnet dev-certs https --trust`. Email OTP uses the registered HTTPS callback on port 52594.
+- **New database or schema changes:** apply migrations separately following the database instructions above. Startup never modifies schema or creates demo users.
 
-## Production
-
-The API address override applies only in Development on a loopback frontend address. Production continues to use same-origin `/api` requests. These local setup steps do not publish or deploy anything.
-
-## Recreate demo data
-
-Use PowerShell 7 from the repository root:
-
-```powershell
-./scripts/Seed-DemoData.ps1 -Target Local
-
-```
-
-`-Target Local` now sets up the local database and services before seeding. It creates `local.settings.json` from the example if missing, starts the configured Windows LocalDB instance (creating the instance if needed), installs EF Core 8 tooling into the ignored `.local/tools/` directory if necessary, builds the API when it is not running, and applies the existing migrations. A missing database is created; existing data is preserved. It then starts the API, Azurite if configured and not already running, and the frontend as hidden background processes, or reuses the existing services. The command prints the API and frontend addresses. Windows, PowerShell 7, .NET SDKs/runtimes, SQL Server LocalDB, Functions Core Tools v4, and Azurite/Node.js must be installed. Initial tool installation and builds need NuGet access.
-
-The script seeds five local users, six demo jobs and four seeker posts. It accepts loopback addresses only.
-
-Repeated sequential runs reuse users and skip matching posts (owner, type, title, and company for jobs). Existing content and passwords are never changed. A password mismatch, existing duplicates, or a potentially truncated duplicate lookup stops the script. Run only one seed process at a time; the API does not enforce post uniqueness across concurrent requests. A timeout can be followed by another run, which checks for a saved record before creating it again.
-
-For another local port, use -ApiBaseUrl and set the frontend development API address accordingly.
-
-Service logs, launcher PID files, and EF tools are under `.local/`, which Git ignores. The processes remain running after seeding; rerunning the command reuses them. To stop a service, use Task Manager to end the recorded launcher and its child processes, or use `taskkill /PID <launcher-pid> /T` from a terminal. Stop the local API before rebuilding changed API code; rerun the command afterward. API startup failures point to `.local/api.stderr.log` and `.local/api.stdout.log`; frontend logs use the `frontend` prefix. Functions Core Tools is found on PATH or in Visual Studio's per-user v4 installation. The previous test machine's temporary Azurite/Node folders are used as a fallback if they still exist; otherwise install Azurite/Node.js normally. If HTTPS is not trusted, use the printed HTTP URL or configure your development certificate.
-
-Local `.bak` backups belong in `local-backups/`, which Git ignores. If the local database has been removed, run the local seed command to recreate it, or restore a backup using SQL Server tools. Neither backup files nor SQL data files should be committed.
+Production remains on same-origin `/api`; the local frontend override applies only in Development on loopback addresses. These scripts do not publish or deploy anything.
 
 ## Careers and private uploads
 
